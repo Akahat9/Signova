@@ -4213,6 +4213,19 @@ body.signovaPremiumDarkPage .messageToolWindow,
    Community, Community Hub Modal, Groups, Learn & Library UI Polish
    ===================================================================== */
 
+/* 0. Remove .signToolsPane bottom padding gap so inner scroll containers reach the viewport edge */
+html body .messengerShell.learnMode > .signToolsPane,
+html body .messengerShell.libraryMode > .signToolsPane,
+html body .messengerShell.communityMode > .signToolsPane {
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+}
+
 /* 1. Community Page & Empty State & Create CTA */
 body.signovaCommunityFeedPage .communityPage,
 body.signovaCommunityFeedPage .communityDashboard {
