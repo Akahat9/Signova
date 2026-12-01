@@ -4213,7 +4213,7 @@ body.signovaPremiumDarkPage .messageToolWindow,
    Community, Community Hub Modal, Groups, Learn & Library UI Polish
    ===================================================================== */
 
-/* 0. Remove .signToolsPane bottom padding gap so inner scroll containers reach the viewport edge */
+/* 0. Remove .signToolsPane and .workRail padding/height constraints so inner scroll containers reach the viewport edge */
 html body .messengerShell.learnMode > .signToolsPane,
 html body .messengerShell.libraryMode > .signToolsPane,
 html body .messengerShell.communityMode > .signToolsPane {
@@ -4224,6 +4224,19 @@ html body .messengerShell.communityMode > .signToolsPane {
   min-height: 0 !important;
   overflow: hidden !important;
   background: transparent !important;
+}
+
+html body .messengerShell.learnMode > .signToolsPane > .workRail,
+html body .messengerShell.libraryMode > .signToolsPane > .workRail,
+html body .messengerShell.communityMode > .signToolsPane > .workRail {
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  display: block !important;
 }
 
 /* 1. Community Page & Empty State & Create CTA */
@@ -4835,4 +4848,816 @@ body.signovaPremiumDarkPage .communityEmptySecondaryBtn {
   background: rgba(30, 41, 59, 0.9) !important;
   color: #f8fafc !important;
   border-color: rgba(148, 163, 184, 0.25) !important;
+}
+
+
+/* =====================================================================
+   6. Learn Page: Clean Minimal Reference Design (.snvLearnMinimalShell)
+   ===================================================================== */
+body.signovaLearnPage .snvLearnPage.snvLearnMinimalShell {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, #f5f7fc 0%, #eef2fb 100%) !important;
+  color: #0f172a !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvLearnScroll {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scroll-behavior: smooth !important;
+  overscroll-behavior: contain !important;
+  padding: 14px 20px 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  margin: 0 !important;
+}
+
+/* Top Header Bar */
+body.signovaLearnPage .snvLearnMinimalShell .snvLearnHeader {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  padding: 12px 16px !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04) !important;
+  min-height: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.snvLearnBrand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+}
+
+.snvLearnBrandIcon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: rgba(37, 99, 235, 0.1) !important;
+  color: #2563eb !important;
+  flex-shrink: 0 !important;
+}
+
+.snvLearnBrandIcon svg {
+  width: 21px !important;
+  height: 21px !important;
+}
+
+.snvLearnBrand > div {
+  display: grid !important;
+  gap: 1px !important;
+}
+
+.snvLearnBrand span {
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  color: #64748b !important;
+  text-transform: uppercase !important;
+}
+
+.snvLearnBrand strong {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: #0f172a !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvLearnSelectors {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.snvLearnSelectPill {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 12px !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  min-width: 116px !important;
+}
+
+.snvSelectIcon {
+  font-size: 14px !important;
+  line-height: 1 !important;
+}
+
+.snvLearnSelectPill > span:last-child {
+  display: grid !important;
+  gap: 1px !important;
+}
+
+.snvLearnSelectPill small {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  line-height: 1.1 !important;
+}
+
+.snvLearnSelectPill select {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+.snvLearnHeaderActions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.snvHeaderBtnOutline,
+.snvHeaderBtnPrimary {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 38px !important;
+  padding: 0 15px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, box-shadow 140ms ease !important;
+}
+
+.snvHeaderBtnOutline {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+}
+
+.snvHeaderBtnPrimary {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25) !important;
+}
+
+.snvHeaderBtnOutline:hover,
+.snvHeaderBtnPrimary:hover {
+  transform: translateY(-1px) !important;
+}
+
+/* Main 2-Column Coach Grid */
+body.signovaLearnPage .snvLearnMinimalShell .snvCoachGrid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(340px, 0.94fr) minmax(420px, 1.06fr) !important;
+  gap: 14px !important;
+  align-items: stretch !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCard,
+body.signovaLearnPage .snvLearnMinimalShell .snvInteractionCard {
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045) !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCard {
+  display: grid !important;
+  grid-template-rows: auto minmax(290px, 1fr) auto !important;
+  padding: 14px !important;
+  gap: 12px !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvCardHeader {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 2px !important;
+  min-height: 0 !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+}
+
+.snvCoachBadge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  color: #475569 !important;
+}
+
+.snvReadyPill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+}
+
+.snvReadyPill i {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #22c55e !important;
+  display: inline-block !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarStage {
+  position: relative !important;
+  min-height: 290px !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.9), rgba(219, 234, 254, 0.65) 68%, rgba(199, 210, 254, 0.55) 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  box-shadow: none !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCaption {
+  position: absolute !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(30, 41, 59, 0.72) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCaption > div {
+  display: grid !important;
+  gap: 2px !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCaption strong {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvAvatarCaption small {
+  font-size: 11.5px !important;
+  color: rgba(241, 245, 249, 0.86) !important;
+}
+
+.snvStageResetBtn {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  cursor: pointer !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvPlayback {
+  display: grid !important;
+  grid-template-columns: 36px 34px minmax(80px, 1fr) auto 34px !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 2px 0 0 !important;
+  border-top: 0 !important;
+  min-height: 0 !important;
+}
+
+.snvPlayBtnPrimary {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+  display: grid !important;
+  place-items: center !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
+}
+
+.snvPlayBtnIcon {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(148, 163, 184, 0.26) !important;
+  background: #f8fafc !important;
+  color: #334155 !important;
+  font-size: 14px !important;
+  cursor: pointer !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.snvPlaybackTrack {
+  height: 6px !important;
+  border-radius: 999px !important;
+  background: #e2e8f0 !important;
+  overflow: hidden !important;
+}
+
+.snvPlaybackTrack i {
+  display: block !important;
+  height: 100% !important;
+  border-radius: 999px !important;
+  background: linear-gradient(90deg, #2563eb, #38bdf8) !important;
+  transition: width 200ms ease !important;
+}
+
+.snvSpeedSelect {
+  height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+/* Right Interaction Card */
+body.signovaLearnPage .snvLearnMinimalShell .snvInteractionCard {
+  display: grid !important;
+  align-content: start !important;
+  gap: 16px !important;
+  padding: 20px !important;
+  background: #ffffff !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvModeTabs {
+  display: inline-flex !important;
+  width: fit-content !important;
+  gap: 6px !important;
+  padding: 4px !important;
+  border-radius: 12px !important;
+  background: #f1f5f9 !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvModeTabs button {
+  min-height: 36px !important;
+  padding: 0 18px !important;
+  border-radius: 9px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #475569 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvModeTabs button.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24) !important;
+}
+
+.snvPromptRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+}
+
+.snvPromptRow input {
+  height: 46px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background: #ffffff !important;
+  font-size: 14px !important;
+  color: #0f172a !important;
+  outline: none !important;
+}
+
+.snvPromptRow input:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+.snvShowSignBtn {
+  height: 46px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  border: 0 !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24) !important;
+}
+
+.snvWordSpotlight {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 16px 18px !important;
+  border-radius: 14px !important;
+  background: #f1f5fe !important;
+  border: 1px solid rgba(37, 99, 235, 0.12) !important;
+}
+
+.snvSpotlightIcon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  background: rgba(37, 99, 235, 0.12) !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 19px !important;
+  flex-shrink: 0 !important;
+}
+
+.snvWordSpotlight strong {
+  display: block !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+}
+
+.snvWordSpotlight p {
+  margin: 2px 0 0 !important;
+  font-size: 13px !important;
+  color: #475569 !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide button.snvCueCard {
+  text-align: left !important;
+  padding: 14px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  background: #ffffff !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  grid-template-columns: none !important;
+  min-height: 0 !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide button.snvCueCard.active {
+  background: #f0f7ff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08) !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide button.snvCueCard .snvCueTop {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.snvCueIcon {
+  font-size: 16px !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide button.snvCueCard .snvCueTop strong {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.snvCueCheck {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide button.snvCueCard small {
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  color: #64748b !important;
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+.snvInlineQuizBox {
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(37, 99, 235, 0.2) !important;
+  display: grid !important;
+  gap: 10px !important;
+}
+
+.snvInlineQuizHead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.snvInlineQuizHead strong {
+  font-size: 13.5px !important;
+  color: #0f172a !important;
+}
+
+.snvInlineQuizHead button {
+  border: 0 !important;
+  background: transparent !important;
+  color: #64748b !important;
+  cursor: pointer !important;
+  font-size: 14px !important;
+}
+
+.snvInlineQuizOptions {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.snvInlineQuizOptions button {
+  padding: 9px 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  background: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  cursor: pointer !important;
+}
+
+.snvInlineQuizOptions button.selected {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.snvInlineQuizHint {
+  font-size: 12px !important;
+  color: #475569 !important;
+}
+
+/* Bottom Row: Practice + Today's Progress */
+.snvBottomRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.75fr) minmax(290px, 0.85fr) !important;
+  gap: 16px !important;
+  align-items: stretch !important;
+}
+
+.snvPracticeCard,
+.snvTodayProgressCard {
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045) !important;
+  padding: 18px 20px !important;
+  display: grid !important;
+  align-content: start !important;
+  gap: 14px !important;
+}
+
+.snvBottomCardHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.snvBottomCardHead strong {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+}
+
+body.signovaLearnPage .snvLearnMinimalShell .snvPracticeModes {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.snvPracticeOption {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 13px 14px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: #f8fafc !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease !important;
+}
+
+.snvPracticeOption:hover,
+.snvPracticeOption.active {
+  background: #f0f7ff !important;
+  border-color: rgba(37, 99, 235, 0.45) !important;
+  transform: translateY(-1px) !important;
+}
+
+.snvPracticeIcon {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 11px !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  flex-shrink: 0 !important;
+}
+
+.snvPracticeIcon-practice {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #2563eb !important;
+}
+
+.snvPracticeIcon-slow {
+  background: rgba(59, 130, 246, 0.14) !important;
+  color: #1d4ed8 !important;
+}
+
+.snvPracticeIcon-quiz {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.snvPracticeText {
+  display: grid !important;
+  gap: 2px !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.snvPracticeText strong {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+}
+
+.snvPracticeText small {
+  font-size: 11.5px !important;
+  color: #64748b !important;
+}
+
+.snvPracticeArrow {
+  font-size: 18px !important;
+  color: #94a3b8 !important;
+  line-height: 1 !important;
+}
+
+.snvTodayProgressCard {
+  cursor: pointer !important;
+}
+
+.snvTodayBarRow {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.snvTodayTrack {
+  flex: 1 !important;
+  height: 8px !important;
+  border-radius: 999px !important;
+  background: #e2e8f0 !important;
+  overflow: hidden !important;
+}
+
+.snvTodayTrack i {
+  display: block !important;
+  height: 100% !important;
+  border-radius: 999px !important;
+  background: linear-gradient(90deg, #2563eb, #3b82f6) !important;
+}
+
+.snvTodayBarRow > span {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+}
+
+.snvTodayStats {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding-top: 6px !important;
+}
+
+.snvTodayStats > div {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  color: #475569 !important;
+}
+
+.snvTodayStats strong {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+
+.snvTodayStats small {
+  font-size: 12.5px !important;
+  color: #64748b !important;
+}
+
+.snvTodayDivider {
+  width: 1px !important;
+  height: 20px !important;
+  background: rgba(148, 163, 184, 0.28) !important;
+  display: block !important;
+}
+
+@media (max-width: 1100px) {
+  body.signovaLearnPage .snvLearnMinimalShell .snvCoachGrid,
+  .snvBottomRow {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  body.signovaLearnPage .snvLearnMinimalShell .snvLearnScroll {
+    padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body.signovaLearnPage .snvLearnMinimalShell .snvMovementGuide,
+  body.signovaLearnPage .snvLearnMinimalShell .snvPracticeModes,
+  .snvInlineQuizOptions {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+body.signovaPremiumDarkPage .snvLearnPage.snvLearnMinimalShell {
+  background: #0b1116 !important;
+  color: #f8fafc !important;
+}
+
+body.signovaPremiumDarkPage .snvLearnMinimalShell .snvLearnHeader,
+body.signovaPremiumDarkPage .snvLearnMinimalShell .snvAvatarCard,
+body.signovaPremiumDarkPage .snvLearnMinimalShell .snvInteractionCard,
+body.signovaPremiumDarkPage .snvLearnMinimalShell .snvPracticeCard,
+body.signovaPremiumDarkPage .snvLearnMinimalShell .snvTodayProgressCard {
+  background: #11191d !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+body.signovaPremiumDarkPage .snvLearnSelectPill,
+body.signovaPremiumDarkPage .snvCueCard:not(.active),
+body.signovaPremiumDarkPage .snvPracticeOption:not(.active),
+body.signovaPremiumDarkPage .snvPromptRow input {
+  background: #182228 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: #f8fafc !important;
+}
+
+body.signovaPremiumDarkPage .snvLearnBrand strong,
+body.signovaPremiumDarkPage .snvLearnSelectPill select,
+body.signovaPremiumDarkPage .snvCueTop strong,
+body.signovaPremiumDarkPage .snvPracticeText strong,
+body.signovaPremiumDarkPage .snvBottomCardHead strong,
+body.signovaPremiumDarkPage .snvTodayStats strong,
+body.signovaPremiumDarkPage .snvWordSpotlight strong {
+  color: #f8fafc !important;
 }
