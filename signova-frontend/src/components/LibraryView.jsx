@@ -77,28 +77,22 @@ export default function LibraryView({
           </div>
         </header>
 
-        <section className="libraryHeroSpace libraryBookHero">
+        <section className="libraryHeroSpace libraryMinimalHero">
           <div className="libraryHeroCopy">
-            <span className="libraryHeroEyebrow">Your sign-learning shelf</span>
             <h2>What do you want to learn?</h2>
-            <p>Browse the alphabet, build everyday vocabulary, or practise complete signed sentences in 3D book mode.</p>
-            <div className="libraryHeroActions">
-              <button type="button" onClick={() => openLearningBook('letters')}>Start reading</button>
-              <button type="button" className="libraryBrowseButton" onClick={() => document.querySelector('.learningBookStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Browse all books</button>
-            </div>
+            <p>Choose a sign book below to browse letters, everyday words, or full sentences.</p>
           </div>
-          <div className="libraryHeroStats" aria-label="Library lesson counts">
-            {libraryBooks.map((book) => (
-              <button
-                type="button"
-                className={`libraryStatCard ${book.tone}`}
-                key={`stat-${book.id}`}
-                onClick={() => openLearningBook(book.id)}
-              >
-                <b>{book.pages.length}</b>
-                <small>{book.eyebrow} lessons</small>
-              </button>
-            ))}
+          <div className="libraryMinimalHeroRight">
+            <div className="libraryHeroPills" aria-label="Library lesson counts">
+              {libraryBooks.map((book) => (
+                <span key={`stat-${book.id}`} className="libraryCountPill">
+                  <b>{book.pages.length}</b> {book.eyebrow}
+                </span>
+              ))}
+            </div>
+            <button type="button" className="libraryStartBtn" onClick={() => openLearningBook('letters')}>
+              Start reading
+            </button>
           </div>
         </section>
 
@@ -106,10 +100,9 @@ export default function LibraryView({
           <main className="libraryMainShelf">
             <section className="librarySectionHeader learningBooksHeader">
               <div>
-                <span>Learning Shelf</span>
-                <strong>Letters, Words, and Sentences Books</strong>
+                <strong>Sign Books</strong>
               </div>
-              <small>Tap any hardcover book to open the interactive 3D reader.</small>
+              <small>Click any book to open the reader</small>
             </section>
 
             <section className="learningBookStage" aria-label="Interactive Signova learning books">
