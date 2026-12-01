@@ -2760,7 +2760,40 @@ function App() {
     if (!outgoingText) return false;
     const replyContactId = selectedChatId;
     setComposerSending(true);
-    if (selectedChatContact?.firebaseUid && authenticatedFirebaseUser?.uid && firestoreDb) {
+    let targetContactUid = selectedChatContact?.firebaseUid || '';
+    if (!targetContactUid && selectedChatContact && firestoreDb && authenticatedFirebaseUser?.uid && selectedChatId !== 'signova-ai') {
+      const rawUsername = String(selectedChatContact.username || '').trim().toLowerCase();
+      const usernameCandidates = rawUsername
+        ? [rawUsername.startsWith('@') ? rawUsername : `@${rawUsername}`, rawUsername.replace(/^@+/, '')]
+        : [];
+      for (const lookupUsername of usernameCandidates) {
+        if (!lookupUsername) continue;
+        try {
+          const snap = await getDoc(doc(firestoreDb, 'publicUserIdentities', lookupUsername));
+          if (snap.exists() && snap.data()?.uid) {
+            targetContactUid = String(snap.data().uid);
+            break;
+          }
+        } catch {}
+      }
+      if (!targetContactUid && selectedChatContact.number) {
+        const phoneDigits = String(selectedChatContact.number).replace(/\D/g, '');
+        const phoneKeys = phoneDigits.length >= 7 ? [phoneDigits, phoneDigits.slice(-10)] : [];
+        for (const pKey of phoneKeys) {
+          try {
+            const snap = await getDoc(doc(firestoreDb, 'publicPhoneIdentities', pKey));
+            if (snap.exists() && snap.data()?.uid) {
+              targetContactUid = String(snap.data().uid);
+              break;
+            }
+          } catch {}
+        }
+      }
+      if (targetContactUid) {
+        setContacts((items) => items.map((c) => (c.id === replyContactId ? { ...c, firebaseUid: targetContactUid } : c)));
+      }
+    }
+    if (targetContactUid && authenticatedFirebaseUser?.uid && firestoreDb) {
       let targetChatId = (activeRealtimeChat.status === 'ready' && activeRealtimeChat.contactId === replyContactId)
         ? activeRealtimeChat.chatId
         : '';
@@ -2769,7 +2802,7 @@ function App() {
           const ensured = await ensureDirectChat({
             firestore: firestoreDb,
             currentUser: authenticatedFirebaseUser,
-            contactUid: selectedChatContact.firebaseUid,
+            contactUid: targetContactUid,
           });
           targetChatId = ensured?.chatId || '';
           if (targetChatId) {
@@ -3508,8 +3541,6 @@ function App() {
       cameraFrameLoopRef.current = null;
       stopMediaStream(streamRef.current);
       streamRef.current = null;
-      handsRef.current?.close?.();
-      handsRef.current = null;
     }
     if (streamRef.current) return true;
 
@@ -3561,7 +3592,13 @@ function App() {
         return true;
       }
 
-      const hands = new window.Hands({ locateFile: (file) => `${MEDIAPIPE_HANDS_BASE_URL}/${file}` });
+      let hands = (typeof window !== 'undefined' ? window.__signovaHandsInstance : null) || handsRef.current;
+      if (!hands) {
+        hands = new window.Hands({ locateFile: (file) => `${MEDIAPIPE_HANDS_BASE_URL}/${file}` });
+        if (typeof window !== 'undefined') {
+          window.__signovaHandsInstance = hands;
+        }
+      }
       hands.setOptions({
         selfieMode: false,
         maxNumHands: 2,
@@ -3609,8 +3646,6 @@ function App() {
       const message = cameraErrorMessage(error);
       stopMediaStream(streamRef.current);
       streamRef.current = null;
-      handsRef.current?.close?.();
-      handsRef.current = null;
       setCameraEnabled(false);
       setStatus(message);
       setApiRecovery({ active: true, message });
@@ -3627,8 +3662,6 @@ function App() {
     cameraFrameLoopRef.current = null;
     stopMediaStream(streamRef.current);
     streamRef.current = null;
-    handsRef.current?.close?.();
-    handsRef.current = null;
     const rtmwSessionId = rtmwSessionIdRef.current;
     if (rtmwSessionId) {
       void fetchJson('/api/wholebody/session/clear', {

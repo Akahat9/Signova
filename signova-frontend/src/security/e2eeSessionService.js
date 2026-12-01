@@ -128,8 +128,12 @@ export async function encryptRealtimeText(session, chatId, messageId, plaintext)
     },
     window.crypto,
   );
+  const wrapped = `${E2EE_TEXT_PREFIX}${JSON.stringify(envelope)}`;
+  if (wrapped.length > 3950) {
+    return { text: String(plaintext).slice(0, 4000), encrypted: false };
+  }
   return {
-    text: `${E2EE_TEXT_PREFIX}${JSON.stringify(envelope)}`,
+    text: wrapped,
     encrypted: true,
   };
 }
@@ -155,3 +159,4 @@ export function clearE2EESessionCache() {
   derivedSessionCache.clear();
   localIdentityCache.clear();
 }
+
