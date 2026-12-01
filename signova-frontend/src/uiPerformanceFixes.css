@@ -4357,55 +4357,133 @@ body.signovaLibraryPage .libraryDashboard {
   overflow-y: auto !important;
   scroll-behavior: smooth !important;
   overscroll-behavior: contain !important;
-  padding: 20px 24px 48px !important;
+  padding: 18px 26px 28px !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 20px !important;
+  gap: 16px !important;
+}
+
+body.signovaLibraryPage .libraryTopBar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  flex-wrap: wrap !important;
+}
+
+body.signovaLibraryPage .libraryTopIdentity {
+  display: grid !important;
+  gap: 2px !important;
+}
+
+body.signovaLibraryPage .libraryBrandTitle {
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.02em !important;
+}
+
+body.signovaLibraryPage .libraryBrandSub {
+  font-size: 12px !important;
+  color: #64748b !important;
+  font-weight: 600 !important;
+}
+
+body.signovaLibraryPage .libraryTopActions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
 }
 
 body.signovaLibraryPage .libraryIconButton {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  justify-content: center !important;
+  gap: 7px !important;
   width: auto !important;
-  min-width: 82px !important;
-  height: 38px !important;
+  min-width: 96px !important;
+  height: 40px !important;
   padding: 0 14px !important;
   border-radius: 12px !important;
   border: 1px solid rgba(99, 102, 241, 0.24) !important;
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
   color: #312e81 !important;
   font-weight: 700 !important;
   font-size: 12.5px !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05) !important;
+  cursor: pointer !important;
+  transition: transform 150ms ease, box-shadow 150ms ease !important;
 }
 
-body.signovaLibraryPage .libraryIconButton .librarySketchLearnIcon {
-  display: none !important;
+body.signovaLibraryPage .libraryIconButton:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 10px 22px rgba(99, 102, 241, 0.14) !important;
+}
+
+body.signovaLibraryPage .libraryLearnShortcut {
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+body.signovaLibraryPage .libraryHeroSpace.libraryBookHero {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr) !important;
+  align-items: center !important;
+  gap: 20px !important;
+  min-height: 0 !important;
+  padding: 20px 26px !important;
+  border-radius: 22px !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(238, 242, 255, 0.86)) !important;
+  border: 1px solid rgba(99, 102, 241, 0.18) !important;
+  box-shadow: 0 14px 32px rgba(30, 41, 59, 0.06) !important;
+}
+
+@media (max-width: 960px) {
+  body.signovaLibraryPage .libraryHeroSpace.libraryBookHero {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 body.signovaLibraryPage .libraryHeroStats {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  gap: 12px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
 }
 
-body.signovaLibraryPage .libraryHeroStats > span {
-  display: inline-flex !important;
-  align-items: baseline !important;
-  gap: 8px !important;
-  padding: 10px 16px !important;
-  border-radius: 14px !important;
+body.signovaLibraryPage .libraryStatCard {
+  display: grid !important;
+  justify-items: start !important;
+  gap: 4px !important;
+  padding: 12px 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(99, 102, 241, 0.16) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: transform 160ms ease, border-color 160ms ease !important;
 }
 
-body.signovaLibraryPage .libraryHeroStats > span small {
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  vertical-align: baseline !important;
+body.signovaLibraryPage .libraryStatCard:hover {
+  transform: translateY(-2px) !important;
+  border-color: rgba(99, 102, 241, 0.42) !important;
+}
+
+body.signovaLibraryPage .libraryStatCard b {
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #312e81 !important;
+  line-height: 1 !important;
+}
+
+body.signovaLibraryPage .libraryStatCard small {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
 }
 
 body.signovaLibraryPage .learningBookStage {
   overflow: visible !important;
-  padding: 8px 0 20px !important;
+  padding: 4px 0 12px !important;
 }
 
 body.signovaLibraryPage .learningBookShelf {
@@ -4413,7 +4491,7 @@ body.signovaLibraryPage .learningBookShelf {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 20px !important;
   overflow: visible !important;
-  padding: 10px 4px 20px !important;
+  padding: 10px 4px 16px !important;
 }
 
 @media (max-width: 980px) {
@@ -4422,21 +4500,119 @@ body.signovaLibraryPage .learningBookShelf {
   }
 }
 
-body.signovaLibraryPage .learningBookShelf > button,
-body.signovaLibraryPage .libraryBookCard {
-  min-height: 270px !important;
+body.signovaLibraryPage .learningBookCover {
+  position: relative !important;
+  display: grid !important;
+  align-content: space-between !important;
+  justify-items: start !important;
+  text-align: left !important;
+  min-height: 248px !important;
   height: auto !important;
   border-radius: 10px 22px 22px 10px !important;
-  padding: 24px 22px !important;
-  border-left: 8px solid #4f46e5 !important;
-  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08), inset 4px 0 0 rgba(255, 255, 255, 0.6) !important;
+  padding: 22px 20px 18px 26px !important;
+  border: 1px solid rgba(99, 102, 241, 0.18) !important;
+  border-left: 10px solid #4f46e5 !important;
+  background: linear-gradient(155deg, #ffffff 0%, #f5f7ff 100%) !important;
+  box-shadow:
+    0 18px 34px rgba(15, 23, 42, 0.08),
+    inset 4px 0 0 rgba(255, 255, 255, 0.75) !important;
   transition: transform 200ms ease, box-shadow 200ms ease !important;
+  cursor: pointer !important;
 }
 
-body.signovaLibraryPage .learningBookShelf > button:hover,
-body.signovaLibraryPage .libraryBookCard:hover {
+body.signovaLibraryPage .learningBookCover:nth-child(2) {
+  border-left-color: #0284c7 !important;
+  background: linear-gradient(155deg, #ffffff 0%, #f0f9ff 100%) !important;
+}
+
+body.signovaLibraryPage .learningBookCover:nth-child(3) {
+  border-left-color: #7c3aed !important;
+  background: linear-gradient(155deg, #ffffff 0%, #f5f3ff 100%) !important;
+}
+
+body.signovaLibraryPage .learningBookCover:hover {
   transform: translateY(-6px) !important;
-  box-shadow: 0 24px 44px rgba(79, 70, 229, 0.16) !important;
+  box-shadow: 0 24px 42px rgba(79, 70, 229, 0.16) !important;
+}
+
+body.signovaLibraryPage .bookRibbon {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(99, 102, 241, 0.12) !important;
+  color: #4338ca !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em !important;
+}
+
+body.signovaLibraryPage .bookEmblem {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 16px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: rgba(99, 102, 241, 0.1) !important;
+  color: #4f46e5 !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  margin: 10px 0 4px !important;
+}
+
+body.signovaLibraryPage .bookEmblem i {
+  font-style: normal !important;
+}
+
+body.signovaLibraryPage .bookTitleText {
+  font-size: 19px !important;
+  font-weight: 900 !important;
+  color: #0f172a !important;
+  line-height: 1.2 !important;
+}
+
+body.signovaLibraryPage .bookSubText {
+  font-size: 12.5px !important;
+  color: #64748b !important;
+  line-height: 1.4 !important;
+}
+
+body.signovaLibraryPage .bookFooterRow {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-top: 12px !important;
+  padding-top: 10px !important;
+  border-top: 1px dashed rgba(148, 163, 184, 0.35) !important;
+}
+
+body.signovaLibraryPage .bookFooterRow em {
+  font-style: normal !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #475569 !important;
+}
+
+body.signovaLibraryPage .bookOpenPill {
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  background: rgba(79, 70, 229, 0.12) !important;
+  color: #4338ca !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+}
+
+body.signovaPremiumDarkPage .libraryStatCard,
+body.signovaPremiumDarkPage .learningBookCover {
+  background: #11191d !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+body.signovaPremiumDarkPage .libraryStatCard b,
+body.signovaPremiumDarkPage .bookTitleText {
+  color: #f8fafc !important;
 }
 
 body.signovaPremiumDarkPage .communityEmptyStateCard {

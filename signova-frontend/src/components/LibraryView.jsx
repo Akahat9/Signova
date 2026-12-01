@@ -31,7 +31,8 @@ export default function LibraryView({
       <section className={`libraryDashboard ${openLibraryBook ? 'libraryDashboardModalOpen' : ''}`} aria-label="Signova full library">
         <header className="libraryTopBar">
           <div className="libraryTopIdentity">
-            <span>Signova Library</span>
+            <span className="libraryBrandTitle">Signova Library</span>
+            <small className="libraryBrandSub">Interactive Sign Books &amp; Visual Lessons</small>
           </div>
           <div className="libraryTopActions">
             <label className="librarySearch">
@@ -47,32 +48,57 @@ export default function LibraryView({
               />
               <em>{filteredSigns.length}</em>
             </label>
-            <button type="button" className="libraryIconButton" onClick={() => setActivePanel('learn')} aria-label="Open Learn page">
-              <span className="librarySketchLearnIcon" aria-hidden="true">
-                <i />
-              </span>
+            <button
+              type="button"
+              className="libraryIconButton libraryProgressShortcut"
+              onClick={() => setActivePanel('drive')}
+              aria-label="Open Progress page"
+              title="View Learning Progress"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 3v18h18" />
+                <path d="M7 14l4-4 4 3 5-6" />
+              </svg>
+              <small>Progress</small>
+            </button>
+            <button
+              type="button"
+              className="libraryIconButton libraryLearnShortcut"
+              onClick={() => setActivePanel('learn')}
+              aria-label="Open Learn page"
+              title="Open 3D Sign Coach"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
               <small>Learn</small>
             </button>
           </div>
         </header>
 
-        <section className="libraryHeroSpace">
+        <section className="libraryHeroSpace libraryBookHero">
           <div className="libraryHeroCopy">
             <span className="libraryHeroEyebrow">Your sign-learning shelf</span>
             <h2>What do you want to learn?</h2>
-            <p>Browse the alphabet, build everyday vocabulary, or practise complete signed sentences.</p>
-            <div className="libraryHeroStats" aria-label="Library lesson counts">
-              {libraryBooks.map((book) => (
-                <span key={`stat-${book.id}`}>
-                  <b>{book.pages.length}</b>
-                  <small>{book.eyebrow} lessons</small>
-                </span>
-              ))}
-            </div>
+            <p>Browse the alphabet, build everyday vocabulary, or practise complete signed sentences in 3D book mode.</p>
             <div className="libraryHeroActions">
               <button type="button" onClick={() => openLearningBook('letters')}>Start reading</button>
               <button type="button" className="libraryBrowseButton" onClick={() => document.querySelector('.learningBookStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Browse all books</button>
             </div>
+          </div>
+          <div className="libraryHeroStats" aria-label="Library lesson counts">
+            {libraryBooks.map((book) => (
+              <button
+                type="button"
+                className={`libraryStatCard ${book.tone}`}
+                key={`stat-${book.id}`}
+                onClick={() => openLearningBook(book.id)}
+              >
+                <b>{book.pages.length}</b>
+                <small>{book.eyebrow} lessons</small>
+              </button>
+            ))}
           </div>
         </section>
 
@@ -83,7 +109,7 @@ export default function LibraryView({
                 <span>Learning Shelf</span>
                 <strong>Letters, Words, and Sentences Books</strong>
               </div>
-              <small>Tap a closed book to open the reader.</small>
+              <small>Tap any hardcover book to open the interactive 3D reader.</small>
             </section>
 
             <section className="learningBookStage" aria-label="Interactive Signova learning books">
@@ -99,19 +125,19 @@ export default function LibraryView({
                     aria-pressed={openLibraryBookId === book.id}
                   >
                     <span className="bookSpine" aria-hidden="true" />
-                    <span className="bookCoverLabel">{book.eyebrow}</span>
-                    <strong>{book.coverTitle}</strong>
-                    <i aria-hidden="true">{book.icon}</i>
-                    <small>{book.subtitle}</small>
-                    <em>{book.pages.length} lessons</em>
+                    <span className="bookRibbon" aria-hidden="true">{book.eyebrow}</span>
+                    <div className="bookEmblem" aria-hidden="true">
+                      <i>{book.icon}</i>
+                    </div>
+                    <strong className="bookTitleText">{book.coverTitle}</strong>
+                    <small className="bookSubText">{book.subtitle}</small>
+                    <div className="bookFooterRow">
+                      <em>{book.pages.length} lessons</em>
+                      <span className="bookOpenPill">Open book →</span>
+                    </div>
                   </motion.button>
                 ))}
               </div>
-
-              <aside className="learningBookHint">
-                <strong>Closed books are ready.</strong>
-                <small>Open any module to read signs one page at a time.</small>
-              </aside>
             </section>
           </main>
         </div>

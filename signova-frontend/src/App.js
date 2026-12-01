@@ -6866,8 +6866,7 @@ function App() {
         </section>
       ))}
     
-      <Suspense fallback={null}>
-        <AppNavigationRail
+      <AppNavigationRail
         activePanel={activePanel}
         accountAvatarInitials={accountAvatarInitials}
         encryptionStatus={encryptionStatus}
@@ -7121,6 +7120,7 @@ function App() {
         />
       </aside>
 
+      <Suspense fallback={null}>
       <main className={chatCallScreen && !chatCallMinimized ? 'conversationPane callWorkspaceActive' : 'conversationPane'}>
         {activePanel === 'translate' ? (
           <ConversationInfoView
@@ -7310,11 +7310,14 @@ function App() {
           />
         )}
       </main>
+      </Suspense>
 
       {activePanel !== 'chats' && activePanel !== 'translate' && (
       <aside ref={signToolsPaneRef} className="signToolsPane">
         {activePanel === 'drive' && <ProgressScrollRail targetRef={signToolsPaneRef} />}
         <div className="workRail">
+          <Suspense fallback={null}>
+          {['profile', 'publicProfile', 'signovaPro'].includes(activePanel) && (
           <ProfileView
             activePanel={activePanel}
             setActivePanel={setActivePanel}
@@ -7358,6 +7361,7 @@ function App() {
             onPlaySignovaIntro={playFullSignovaIntro}
             startGestureLoopPractice={startGestureLoopPractice}
           />
+          )}
 
           {activePanel === 'translate' && (
             <TranslateToolsPanel
@@ -7814,7 +7818,8 @@ function App() {
             communitySignDraftSaved={communitySignDraftSaved}
             saveCommunitySignDraft={saveCommunitySignDraft}
           />
-        
+          </Suspense>
+
          {activePanel === 'community' && (
   <CommunityView
     onOpenCommunityGateway={() => setCommunityGatewayOpen(true)}
@@ -7913,6 +7918,7 @@ function App() {
             />
           )}
 
+        <Suspense fallback={null}>
         {activePanel === 'settings' && (
   <SettingsView
     activeSettingsSection={activeSettingsSection}
@@ -7950,10 +7956,12 @@ function App() {
     updateCameraProcessingSetting={updateCameraProcessingSetting}
   />
 )}
+        </Suspense>
         </div>
       </aside>
       )}
 
+      <Suspense fallback={null}>
       <AddContactModal
         contactModalOpen={contactModalOpen}
         setContactModalOpen={setContactModalOpen}
