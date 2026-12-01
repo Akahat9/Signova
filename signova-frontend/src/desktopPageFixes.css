@@ -3479,14 +3479,8 @@ body.signovaCommunityFeedPage .communityCreateCta {
 }
 
 body.signovaCommunityFeedPage .communityCreateCta::after {
-  content: "add_circle" !important;
-  position: absolute !important;
-  right: 16px !important;
-  top: 14px !important;
-  color: rgba(255, 255, 255, 0.7) !important;
-  font-family: "Material Symbols Rounded", "Segoe UI Symbol", sans-serif !important;
-  font-size: 26px !important;
-  line-height: 1 !important;
+  content: "" !important;
+  display: none !important;
 }
 
 body.signovaPremiumDarkPage.signovaCommunityFeedPage .communityDiscoveryRail :where(.communityQuickComposer, .communityPanel, .communityCreateCta) {

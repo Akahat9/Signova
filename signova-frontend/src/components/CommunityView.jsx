@@ -379,7 +379,15 @@ export default function CommunityView({
               </article>
             ))}
             {!visibleCommunityPosts.length && (
-              <p className="realDataEmpty">No signs match this feed yet. Follow creators or publish a sign to grow it.</p>
+              <div className="communityEmptyStateCard" role="status">
+                <div className="communityEmptyIcon" aria-hidden="true">✦</div>
+                <strong>Your Signova Community feed is ready</strong>
+                <p>No signs match this filter yet. Publish a sign demonstration, share a reel, or explore Signova Groups.</p>
+                <div className="communityEmptyActions">
+                  <button type="button" className="communityEmptyPrimaryBtn" onClick={() => setActivePanel('communityCreate')}>Create Sign</button>
+                  <button type="button" className="communityEmptySecondaryBtn" onClick={() => setActivePanel('communityGroups')}>Explore Groups</button>
+                </div>
+              </div>
             )}
           </div>
         </main>
