@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import useVoiceNoteRecorder, {
   audioExtensionForMime,
   formatVoiceTime,
+  normalizeAudioMimeType,
   pickSupportedAudioMimeType,
 } from './useVoiceNoteRecorder';
 
@@ -18,6 +19,9 @@ describe('useVoiceNoteRecorder', () => {
     expect(audioExtensionForMime('audio/ogg;codecs=opus')).toBe('ogg');
     expect(audioExtensionForMime('audio/mp4')).toBe('m4a');
     expect(audioExtensionForMime('audio/webm;codecs=opus')).toBe('webm');
+    expect(normalizeAudioMimeType('audio/webm;codecs=opus')).toBe('audio/webm');
+    expect(normalizeAudioMimeType('audio/ogg;codecs=opus')).toBe('audio/ogg');
+    expect(normalizeAudioMimeType('audio/x-m4a')).toBe('audio/mp4');
     expect(formatVoiceTime(65)).toBe('01:05');
   });
 
@@ -27,3 +31,4 @@ describe('useVoiceNoteRecorder', () => {
     expect(result.current.voiceWaveform).toHaveLength(24);
   });
 });
+

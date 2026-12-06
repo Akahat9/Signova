@@ -73,6 +73,7 @@ import { normalizeUsername } from './features/auth/identityValidation';
 import { areContactsDuplicate, deduplicateContacts, extractLookupPhoneKeys, normalizeContactPhone as normalizePhoneNumber, normalizeContactRecord, validateContactUsername as validateUsername } from './features/contacts/contactModel';
 import { buildSignPurpose, buildSignUsage, getSignBookType, inferSignLanguage, normalizeSignText } from './features/learning/signPresentation';
 import { formatPracticeTime, radarPolygonPoints, toPointArray } from './features/progress/progressPresentation';
+import { syncLearningAnalyticsWithCloud } from './features/progress/learningAnalyticsStore';
 import { syncPageSeo } from './features/seo/seoMetadata';
 import { rankAndFilterItems, useDebouncedValue } from './features/search/smartSearch';
 import { buildSettingsSections, buildSettingsWorkspaceRecord, createDefaultSettings, filterSettingsSections, loadPersistedSettings, resolveWorkspaceSettings, SIGNOVA_SETTINGS_STORAGE_KEY, SIGNOVA_SETTINGS_WORKSPACE_ID } from './features/settings/settingsModel';
@@ -1780,6 +1781,10 @@ function App() {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    syncLearningAnalyticsWithCloud(authenticatedFirebaseUser?.uid || null);
+  }, [authenticatedFirebaseUser?.uid]);
 
   useEffect(() => {
     const storageKey = authenticatedFirebaseUser?.uid

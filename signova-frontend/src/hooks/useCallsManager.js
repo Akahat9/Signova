@@ -11,7 +11,7 @@ import {
 } from '../services/callSignaling';
 import { summarizeCallStats } from '../features/calls/callQuality';
 import { isTerminalCallStatus } from '../features/calls/callStateMachine';
-import { validateCallIceConfiguration } from '../features/calls/iceConfiguration';
+import { buildFallbackIceConfiguration, validateCallIceConfiguration } from '../features/calls/iceConfiguration';
 import {
   buildCaptionSyncPayload,
   deriveLocalMediaState,
@@ -418,15 +418,7 @@ export default function useCallsManager({
       iceConfigCacheRef.current = { value: validated, at: Date.now() };
       return validated;
     } catch {
-      const fallback = {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' },
-        ],
-        turnConfigured: false,
-        iceTransportPolicy: 'all',
-      };
+      const fallback = buildFallbackIceConfiguration(process.env);
       iceConfigCacheRef.current = { value: fallback, at: Date.now() };
       return fallback;
     }

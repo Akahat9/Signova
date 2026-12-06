@@ -24,11 +24,21 @@ export function pickSupportedAudioMimeType(MediaRecorderCtor = typeof window !==
   }) || '';
 }
 
+export function normalizeAudioMimeType(mimeType = '') {
+  const base = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  if (base === 'audio/mpeg' || base === 'audio/mp4' || base === 'audio/wav' || base === 'audio/webm' || base === 'audio/ogg') {
+    return base;
+  }
+  if (base === 'audio/x-m4a' || base === 'audio/m4a') return 'audio/mp4';
+  return 'audio/webm';
+}
+
 export function audioExtensionForMime(mimeType = '') {
   const lower = String(mimeType).toLowerCase();
   if (lower.includes('ogg')) return 'ogg';
   if (lower.includes('mp4') || lower.includes('m4a')) return 'm4a';
   if (lower.includes('wav')) return 'wav';
+  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
   return 'webm';
 }
 
@@ -48,6 +58,7 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
   const audioCtxRef = useRef(null);
   const meterTimerRef = useRef(null);
   const capturedPeaksRef = useRef([]);
+  const durationSecondsRef = useRef(0);
 
   const stopMeter = useCallback(() => {
     if (meterTimerRef.current) {
@@ -71,7 +82,11 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
   useEffect(() => {
     if (!voiceNote.active || voiceNote.paused) return undefined;
     const timer = window.setInterval(() => {
-      setVoiceNote((current) => ({ ...current, seconds: current.seconds + 1 }));
+      setVoiceNote((current) => {
+        const nextSeconds = current.seconds + 1;
+        durationSecondsRef.current = nextSeconds;
+        return { ...current, seconds: nextSeconds };
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [voiceNote.active, voiceNote.paused]);
@@ -131,6 +146,7 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
         }
       }
 
+      durationSecondsRef.current = 0;
       setVoiceWaveform(DEFAULT_WAVEFORM);
       setVoiceNote({ active: true, paused: false, seconds: 0 });
       setStatus?.('Voice note recording started');
@@ -164,9 +180,16 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
   }, [cleanupStream, setStatus]);
 
   const stopAndCollectVoiceNote = useCallback(() => new Promise((resolve) => {
-    const durationSeconds = voiceNote.seconds;
+    const durationSeconds = Math.max(durationSecondsRef.current, voiceNote.seconds);
+    let settled = false;
+    let safetyTimer = null;
+
     const finalize = () => {
-      const mimeType = chunksRef.current[0]?.type || recorderRef.current?.mimeType || 'audio/webm';
+      if (settled) return;
+      settled = true;
+      if (safetyTimer) window.clearTimeout(safetyTimer);
+      const rawMime = chunksRef.current[0]?.type || recorderRef.current?.mimeType || 'audio/webm';
+      const mimeType = normalizeAudioMimeType(rawMime);
       const blob = new Blob(chunksRef.current, { type: mimeType });
       const rawPeaks = capturedPeaksRef.current;
       const waveformPeaks = rawPeaks.length >= 24
@@ -174,19 +197,25 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
         : DEFAULT_WAVEFORM;
       cleanupStream();
       capturedPeaksRef.current = [];
+      durationSecondsRef.current = 0;
       setVoiceNote({ active: false, paused: false, seconds: 0 });
       resolve(blob.size > 0 ? { blob, mimeType, durationSeconds, waveformPeaks } : null);
     };
 
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') {
+      safetyTimer = window.setTimeout(finalize, 2500);
       recorder.onstop = finalize;
-      recorder.requestData?.();
-      recorder.stop();
+      if (recorder.state === 'paused') {
+        try { recorder.resume?.(); } catch {}
+      }
+      try { recorder.requestData?.(); } catch {}
+      try { recorder.stop(); } catch { finalize(); }
     } else if (chunksRef.current.length) {
       finalize();
     } else {
       cleanupStream();
+      durationSecondsRef.current = 0;
       setVoiceNote({ active: false, paused: false, seconds: 0 });
       resolve(null);
     }
@@ -202,3 +231,4 @@ export default function useVoiceNoteRecorder({ setStatus, onBeforeStart } = {}) 
     formatVoiceTime,
   };
 }
+

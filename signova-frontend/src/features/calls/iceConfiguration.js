@@ -36,3 +36,32 @@ export function validateCallIceConfiguration(config, { requireTurn = false, nowM
   return { iceServers, turnConfigured: hasTurn, iceTransportPolicy: requireTurn ? 'relay' : 'all' };
 }
 
+export function buildFallbackIceConfiguration(env = typeof process !== 'undefined' ? process.env : {}) {
+  const iceServers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+  ];
+  const rawTurnUrls = String(env?.REACT_APP_TURN_URLS || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const turnUsername = String(env?.REACT_APP_TURN_USERNAME || '').trim();
+  const turnCredential = String(env?.REACT_APP_TURN_CREDENTIAL || '').trim();
+  const turnConfigured = Boolean(rawTurnUrls.length && turnUsername && turnCredential);
+
+  if (turnConfigured) {
+    iceServers.push({
+      urls: rawTurnUrls.length === 1 ? rawTurnUrls[0] : rawTurnUrls,
+      username: turnUsername,
+      credential: turnCredential,
+    });
+  }
+
+  return {
+    iceServers,
+    turnConfigured,
+    iceTransportPolicy: 'all',
+  };
+}
+

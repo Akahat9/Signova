@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { firestoreDb } from '../../firebase';
 
 const ANALYTICS_STORAGE_KEY = 'signova-learning-analytics-v1';
 const ANALYTICS_EVENT = 'signova-learning-analytics-updated';
+let activeCloudUid = null;
+let cloudPushTimer = null;
 
 function getTodayKey() {
   try {
@@ -54,6 +58,104 @@ export function loadLearningAnalytics() {
   }
 }
 
+function buildCloudPayload(state) {
+  return {
+    dateKey: String(state.dateKey || getTodayKey()),
+    practiceSecondsToday: Math.max(0, Math.min(86400, Math.round(Number(state.practiceSecondsToday) || 0))),
+    signsPractisedToday: Array.isArray(state.signsPractisedToday) ? state.signsPractisedToday.slice(0, 500) : [],
+    quizzesCompletedToday: Math.max(0, Math.round(Number(state.quizzesCompletedToday) || 0)),
+    quizzesCorrectToday: Math.max(0, Math.round(Number(state.quizzesCorrectToday) || 0)),
+    sessionsCount: Math.max(0, Math.round(Number(state.sessionsCount) || 0)),
+    streakDays: Math.max(0, Math.round(Number(state.streakDays) || 0)),
+    lastActiveDate: state.lastActiveDate || null,
+    lastBookId: state.lastBookId || null,
+    bookProgress: state.bookProgress && typeof state.bookProgress === 'object' ? state.bookProgress : {},
+    weeklyActivity: state.weeklyActivity && typeof state.weeklyActivity === 'object' ? state.weeklyActivity : {},
+    updatedAt: Date.now(),
+  };
+}
+
+function scheduleCloudPush(nextState) {
+  if (!activeCloudUid || !firestoreDb || typeof window === 'undefined') return;
+  const targetUid = activeCloudUid;
+  window.clearTimeout(cloudPushTimer);
+  cloudPushTimer = window.setTimeout(async () => {
+    try {
+      const ref = doc(firestoreDb, 'users', targetUid, 'learningProgress', 'summary');
+      await setDoc(ref, buildCloudPayload(nextState), { merge: true });
+    } catch {
+      // Offline or rules fallback; local state remains preserved.
+    }
+  }, 2500);
+}
+
+function mergeAnalyticsStates(localState, remoteState) {
+  if (!remoteState || typeof remoteState !== 'object') return localState;
+  const today = getTodayKey();
+  const sameDayRemote = remoteState.dateKey === today;
+  const localSigns = Array.isArray(localState.signsPractisedToday) ? localState.signsPractisedToday : [];
+  const remoteSigns = sameDayRemote && Array.isArray(remoteState.signsPractisedToday) ? remoteState.signsPractisedToday : [];
+  const mergedSigns = Array.from(new Set([...localSigns, ...remoteSigns])).slice(0, 500);
+
+  const mergedBooks = { ...(remoteState.bookProgress || {}) };
+  Object.entries(localState.bookProgress || {}).forEach(([bookId, localBook]) => {
+    const remoteBook = mergedBooks[bookId];
+    if (!remoteBook) {
+      mergedBooks[bookId] = localBook;
+    } else {
+      mergedBooks[bookId] = {
+        ...remoteBook,
+        ...localBook,
+        maxPageReached: Math.max(Number(localBook.maxPageReached || 0), Number(remoteBook.maxPageReached || 0)),
+        completed: Boolean(localBook.completed || remoteBook.completed),
+        lastPage: Number(localBook.updatedAt || 0) >= Number(remoteBook.updatedAt || 0)
+          ? Number(localBook.lastPage || 0)
+          : Number(remoteBook.lastPage || 0),
+      };
+    }
+  });
+
+  return {
+    ...localState,
+    dateKey: today,
+    practiceSecondsToday: Math.max(
+      Number(localState.practiceSecondsToday || 0),
+      sameDayRemote ? Number(remoteState.practiceSecondsToday || 0) : 0,
+    ),
+    signsPractisedToday: mergedSigns,
+    quizzesCompletedToday: Math.max(
+      Number(localState.quizzesCompletedToday || 0),
+      sameDayRemote ? Number(remoteState.quizzesCompletedToday || 0) : 0,
+    ),
+    quizzesCorrectToday: Math.max(
+      Number(localState.quizzesCorrectToday || 0),
+      sameDayRemote ? Number(remoteState.quizzesCorrectToday || 0) : 0,
+    ),
+    sessionsCount: Math.max(Number(localState.sessionsCount || 0), Number(remoteState.sessionsCount || 0)),
+    streakDays: Math.max(Number(localState.streakDays || 0), Number(remoteState.streakDays || 0)),
+    lastActiveDate: localState.lastActiveDate || remoteState.lastActiveDate || null,
+    lastBookId: localState.lastBookId || remoteState.lastBookId || null,
+    bookProgress: mergedBooks,
+    weeklyActivity: { ...(remoteState.weeklyActivity || {}), ...(localState.weeklyActivity || {}) },
+  };
+}
+
+export async function syncLearningAnalyticsWithCloud(uid) {
+  activeCloudUid = uid || null;
+  const local = loadLearningAnalytics();
+  if (!uid || !firestoreDb) return local;
+  try {
+    const ref = doc(firestoreDb, 'users', uid, 'learningProgress', 'summary');
+    const snap = await getDoc(ref);
+    const merged = snap.exists() ? mergeAnalyticsStates(local, snap.data()) : local;
+    saveLearningAnalytics(merged);
+    await setDoc(ref, buildCloudPayload(merged), { merge: true });
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
 function saveLearningAnalytics(nextState) {
   if (typeof window === 'undefined') return nextState;
   try {
@@ -62,6 +164,7 @@ function saveLearningAnalytics(nextState) {
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
+  scheduleCloudPush(nextState);
   return nextState;
 }
 

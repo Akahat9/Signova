@@ -38,7 +38,8 @@ export function validateChatAttachmentFile(file) {
   const size = Number(file.size || 0);
   if (!Number.isSafeInteger(size) || size < 1) throw new Error(`${name} is empty.`);
   if (size > MAX_CHAT_ATTACHMENT_BYTES) throw new Error(`${name} exceeds the 25 MB attachment limit.`);
-  const contentType = String(file.type || '').toLowerCase();
+  const rawType = String(file.type || '').toLowerCase();
+  const contentType = rawType.split(';')[0].trim();
   const fileExtension = extension(name);
   let kind = '';
   if (IMAGE_TYPES.has(contentType)) kind = 'image';

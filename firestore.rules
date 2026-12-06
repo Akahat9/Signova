@@ -52,8 +52,25 @@ service cloud.firestore {
           || (request.resource.data.profilePhotoPath is string
             && request.resource.data.profilePhotoPath.matches('^users/' + userId + '/profile/[A-Za-z0-9._-]{1,160}$')));
 
+      match /learningProgress/{docId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly([
+            'dateKey', 'practiceSecondsToday', 'signsPractisedToday',
+            'quizzesCompletedToday', 'quizzesCorrectToday', 'sessionsCount',
+            'streakDays', 'lastActiveDate', 'lastBookId', 'bookProgress',
+            'weeklyActivity', 'updatedAt'
+          ])
+          && request.resource.data.practiceSecondsToday is int
+          && request.resource.data.practiceSecondsToday >= 0
+          && request.resource.data.practiceSecondsToday <= 86400
+          && request.resource.data.signsPractisedToday is list
+          && request.resource.data.signsPractisedToday.size() <= 500;
+      }
+
       match /{collectionId}/{document=**} {
-        allow read, write: if signedIn() && request.auth.uid == userId;
+        allow read, write: if signedIn() && request.auth.uid == userId && collectionId != 'learningProgress';
       }
     }
 
@@ -222,7 +239,10 @@ service cloud.firestore {
 
     match /publicUserIdentities/{username} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid;
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid;
@@ -230,7 +250,10 @@ service cloud.firestore {
 
     match /publicPhoneIdentities/{phoneNumber} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid;
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid;

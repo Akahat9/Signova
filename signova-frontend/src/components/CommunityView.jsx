@@ -12,16 +12,6 @@ const FILTER_META = [
   { id: 'Daily Use', icon: '☀' },
 ];
 
-const POPULAR_FALLBACK_CARDS = [
-  { id: 'pop-hello', title: "How to sign 'Hello'?", duration: '00:45', likes: '12.4K', tone: 'lavender', emoji: '👋', tag: 'Daily Use' },
-  { id: 'pop-daily', title: 'Daily use signs', duration: '01:12', likes: '8.7K', tone: 'sky', emoji: '🙌', tag: 'Daily Use' },
-  { id: 'pop-numbers', title: 'Learn Numbers (1-10)', duration: '00:38', likes: '15.2K', tone: 'indigo', emoji: '✌️', tag: 'ASL' },
-  { id: 'pop-basic', title: 'Basic Conversation', duration: '01:20', likes: '10.1K', tone: 'teal', emoji: '🤟', tag: 'ISL' },
-  { id: 'pop-help', title: 'Emergency Help Signs', duration: '00:54', likes: '9.4K', tone: 'rose', emoji: '🆘', tag: 'Emergency' },
-];
-
-const DEFAULT_TOPICS = ['#SignLanguage', '#NeedHelp', '#ThankYou', '#Nicetomeetyou', '#DailyUse', '#ISL', '#ASL', '#LearningTips'];
-
 export default function CommunityView({
   communityNotificationsOpen,
   setCommunityNotificationsOpen,
@@ -91,40 +81,40 @@ export default function CommunityView({
   ), [normalizedQuery, visibleCommunityPosts]);
 
   const popularCards = useMemo(() => {
-    const base = visibleCommunityPosts.length
-      ? visibleCommunityPosts.map((post) => ({
-          id: post.id,
-          title: post.sign || post.text || 'Community Sign',
-          duration: post.duration || '00:45',
-          likes: String(post.stats?.likes || 0),
-          mediaUrl: post.thumbnailUrl || post.mediaUrl,
-          mediaType: post.mediaType,
-          tone: 'indigo',
-          emoji: '🤟',
-          tag: post.tags?.[0] || 'Sign',
-          post,
-        }))
-      : POPULAR_FALLBACK_CARDS;
+    const base = visibleCommunityPosts.map((post) => ({
+      id: post.id,
+      title: post.sign || post.text || 'Community Sign',
+      duration: post.duration || '00:45',
+      likes: String(post.stats?.likes || 0),
+      mediaUrl: post.thumbnailUrl || post.mediaUrl,
+      mediaType: post.mediaType,
+      tone: 'indigo',
+      emoji: '🤟',
+      tag: post.tags?.[0] || 'Sign',
+      post,
+    }));
     return rankAndFilterItems(base, normalizedQuery, (card) => [card.title, card.tag]);
   }, [normalizedQuery, visibleCommunityPosts]);
+
+  const reelPosts = useMemo(
+    () => filteredPosts.filter((post) => post.contentKind === 'reel' || post.mediaType === 'video'),
+    [filteredPosts],
+  );
 
   const creatorsList = useMemo(() => {
     const base = topContributors.length
       ? topContributors
       : [{
-          name: communityProfile?.name || 'Akshat Sharma',
+          name: communityProfile?.name || 'Signova Creator',
           avatar: communityAvatarInitials || 'S',
-          signsCreated: 12,
-          label: 'Signer · Mentor',
-          followers: '2.5K followers',
+          signsCreated: visibleCommunityPosts.filter((p) => p.authorUid === authenticatedFirebaseUser?.uid).length,
+          label: communityProfile?.role || 'Community Member',
         }];
     return rankAndFilterItems(base, normalizedQuery, (creator) => [creator.name, creator.label]);
-  }, [communityAvatarInitials, communityProfile?.name, normalizedQuery, topContributors]);
+  }, [authenticatedFirebaseUser?.uid, communityAvatarInitials, communityProfile?.name, communityProfile?.role, normalizedQuery, topContributors, visibleCommunityPosts]);
 
   const topicsList = useMemo(() => {
-    const base = trendingSigns.length
-      ? trendingSigns.map((sign) => `#${String(sign.title || '').replace(/\s+/g, '')}`)
-      : DEFAULT_TOPICS;
+    const base = trendingSigns.map((sign) => `#${String(sign.title || '').replace(/\s+/g, '')}`);
     return rankAndFilterItems(base, normalizedQuery, (topic) => [topic]);
   }, [normalizedQuery, trendingSigns]);
 
@@ -532,6 +522,44 @@ export default function CommunityView({
               </div>
             )}
 
+            {/* Reels Dedicated Feed when Reels Tab is Active */}
+            {communityFeedFilter === 'Reels' && (
+              <section className="communityReelsSection" aria-label="Signova Reels">
+                <div className="communitySectionRowHead">
+                  <div className="communitySectionTitleLeft">
+                    <span className="communitySectionIconPurple" aria-hidden="true">▶</span>
+                    <strong>Sign Reels</strong>
+                  </div>
+                  <button type="button" className="communityHeroSecondary" onClick={() => openQuickComposer('reel')}>
+                    + Create Reel
+                  </button>
+                </div>
+                {reelPosts.length > 0 ? (
+                  <div className="communityReelsGrid">
+                    {reelPosts.map((reel) => (
+                      <article className="communityReelCard" key={reel.id}>
+                        <div className="communityReelVideoBox">
+                          <CommunityFeedVideo src={reel.mediaUrl} poster={reel.thumbnailUrl} label={`${reel.name} reel`} />
+                          {reel.duration && <span className="communityDurationBadge">{reel.duration}</span>}
+                        </div>
+                        <div className="communityReelMeta">
+                          <strong>{reel.sign || reel.text || 'Sign Reel'}</strong>
+                          <small>{reel.name} · {reel.stats?.likes || 0} likes</small>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="communitySectionEmptyState">
+                    <p>No vertical sign reels published yet. Record or upload the first reel!</p>
+                    <button type="button" className="communityHeroPrimary" onClick={() => openQuickComposer('reel')}>
+                      Create Reel →
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* Apple Music-Style Horizontal Swipeable Row: Popular in Community */}
             <section ref={popularSectionRef} className="communityCarouselSection" aria-label="Popular in Community">
               <div className="communitySectionRowHead">
@@ -539,54 +567,65 @@ export default function CommunityView({
                   <span className="communitySectionIconPurple" aria-hidden="true">▶</span>
                   <strong>Popular in Community</strong>
                 </div>
-                <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('popular')}>
-                  See All →
-                </button>
+                {popularCards.length > 0 && (
+                  <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('popular')}>
+                    See All →
+                  </button>
+                )}
               </div>
 
-              <div className="communityCarouselWrap">
-                <button
-                  type="button"
-                  className="communityCarouselArrow left"
-                  onClick={() => scrollCarousel(popularTrackRef, -1)}
-                  aria-label="Scroll left"
-                >
-                  ‹
-                </button>
-                <div ref={popularTrackRef} className="communityHorizontalTrack">
-                  {popularCards.map((card) => (
-                    <article className="communityMediaCard" key={card.id}>
-                      <div className={`communityMediaThumb tone-${card.tone}`}>
-                        {card.mediaUrl ? (
-                          card.mediaType === 'video'
-                            ? <CommunityFeedVideo src={card.mediaUrl} label={card.title} />
-                            : <img src={card.mediaUrl} alt={card.title} loading="lazy" />
-                        ) : (
-                          <span className="communityThumbEmoji" aria-hidden="true">{card.emoji}</span>
-                        )}
-                        <span className="communityDurationBadge">{card.duration}</span>
-                      </div>
-                      <div className="communityMediaBody">
-                        <strong>{card.title}</strong>
-                        <div className="communityMediaFooter">
-                          <span>♡ {card.likes}</span>
-                          <button type="button" onClick={() => toggleBookmark(card.id)} aria-label="Bookmark">
-                            {bookmarkedIds[card.id] ? '🔖' : '🏷'}
-                          </button>
+              {popularCards.length > 0 ? (
+                <div className="communityCarouselWrap">
+                  <button
+                    type="button"
+                    className="communityCarouselArrow left"
+                    onClick={() => scrollCarousel(popularTrackRef, -1)}
+                    aria-label="Scroll left"
+                  >
+                    ‹
+                  </button>
+                  <div ref={popularTrackRef} className="communityHorizontalTrack">
+                    {popularCards.map((card) => (
+                      <article className="communityMediaCard" key={card.id}>
+                        <div className={`communityMediaThumb tone-${card.tone}`}>
+                          {card.mediaUrl ? (
+                            card.mediaType === 'video'
+                              ? <CommunityFeedVideo src={card.mediaUrl} label={card.title} />
+                              : <img src={card.mediaUrl} alt={card.title} loading="lazy" />
+                          ) : (
+                            <span className="communityThumbEmoji" aria-hidden="true">{card.emoji}</span>
+                          )}
+                          <span className="communityDurationBadge">{card.duration}</span>
                         </div>
-                      </div>
-                    </article>
-                  ))}
+                        <div className="communityMediaBody">
+                          <strong>{card.title}</strong>
+                          <div className="communityMediaFooter">
+                            <span>♡ {card.likes}</span>
+                            <button type="button" onClick={() => toggleBookmark(card.id)} aria-label="Bookmark">
+                              {bookmarkedIds[card.id] ? '🔖' : '🏷'}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="communityCarouselArrow right"
+                    onClick={() => scrollCarousel(popularTrackRef, 1)}
+                    aria-label="Scroll right"
+                  >
+                    ›
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="communityCarouselArrow right"
-                  onClick={() => scrollCarousel(popularTrackRef, 1)}
-                  aria-label="Scroll right"
-                >
-                  ›
-                </button>
-              </div>
+              ) : (
+                <div className="communitySectionEmptyState">
+                  <p>No live community posts yet. Share your first verified sign demonstration or reel.</p>
+                  <button type="button" className="communityHeroSecondary" onClick={() => setActivePanel('communityCreate')}>
+                    Create Verified Sign
+                  </button>
+                </div>
+              )}
             </section>
           </main>
 
@@ -717,36 +756,40 @@ export default function CommunityView({
                 </button>
               </div>
 
-              <div className="communitySideCarouselWrap">
-                <button
-                  type="button"
-                  className="communitySideArrow"
-                  onClick={() => scrollCarousel(topicsTrackRef, -1)}
-                  aria-label="Scroll topics left"
-                >
-                  ‹
-                </button>
-                <div ref={topicsTrackRef} className="communityTopicsTrack">
-                  {topicsList.map((topic) => (
-                    <button
-                      type="button"
-                      className="communityTopicChip"
-                      key={topic}
-                      onClick={() => setSearchQuery(topic.replace('#', ''))}
-                    >
-                      {topic}
-                    </button>
-                  ))}
+              {topicsList.length > 0 ? (
+                <div className="communitySideCarouselWrap">
+                  <button
+                    type="button"
+                    className="communitySideArrow"
+                    onClick={() => scrollCarousel(topicsTrackRef, -1)}
+                    aria-label="Scroll topics left"
+                  >
+                    ‹
+                  </button>
+                  <div ref={topicsTrackRef} className="communityTopicsTrack">
+                    {topicsList.map((topic) => (
+                      <button
+                        type="button"
+                        className="communityTopicChip"
+                        key={topic}
+                        onClick={() => setSearchQuery(topic.replace('#', ''))}
+                      >
+                        {topic}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="communitySideArrow"
+                    onClick={() => scrollCarousel(topicsTrackRef, 1)}
+                    aria-label="Scroll topics right"
+                  >
+                    ›
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="communitySideArrow"
-                  onClick={() => scrollCarousel(topicsTrackRef, 1)}
-                  aria-label="Scroll topics right"
-                >
-                  ›
-                </button>
-              </div>
+              ) : (
+                <p className="communitySideEmptyHint">No trending topics yet — publish a sign to start a trend.</p>
+              )}
             </section>
           </aside>
         </div>
