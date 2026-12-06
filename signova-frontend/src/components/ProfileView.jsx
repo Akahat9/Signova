@@ -443,7 +443,42 @@ export default function ProfileView({
                       </div>
                     )}
                   </section>
-                ) : null}
+                ) : (
+                  typeof onOpenCommunityGateway === 'function' && (
+                    <section className="modernSectionCard modernCreatorHubCard">
+                      <div className="modernSectionHeader">
+                        <div className="modernSectionTitle">
+                          <span className="modernIconPurple">✦</span>
+                          <h3>Signova Community Hub</h3>
+                        </div>
+                        <span className="modernBadgeActive">
+                          {communityProfile?.initialized ? (communityProfile?.username || 'Active') : 'Setup Ready'}
+                        </span>
+                      </div>
+                      <p className="modernCreatorNotice">
+                        Choose your public Community identity &amp; AI dataset contribution role directly from your Profile.
+                      </p>
+                      <div className="communityGatewayToggleBar" style={{ marginTop: '10px', marginBottom: '12px' }}>
+                        <button
+                          type="button"
+                          className="communityGatewayToggleBtn activeToggle"
+                          onClick={onOpenCommunityGateway}
+                        >
+                          <strong>👤 Same Signova ID</strong>
+                          <small>1-Click instant link</small>
+                        </button>
+                        <button
+                          type="button"
+                          className="communityGatewayToggleBtn"
+                          onClick={onOpenCommunityGateway}
+                        >
+                          <strong>✦ Special Creator ID</strong>
+                          <small>Custom alias &amp; AI dataset role</small>
+                        </button>
+                      </div>
+                    </section>
+                  )
+                )}
 
                 {/* Section 1: About Me */}
                 <section className="modernSectionCard">

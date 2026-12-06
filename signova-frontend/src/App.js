@@ -73,6 +73,8 @@ import { normalizeUsername } from './features/auth/identityValidation';
 import { areContactsDuplicate, deduplicateContacts, extractLookupPhoneKeys, normalizeContactPhone as normalizePhoneNumber, normalizeContactRecord, validateContactUsername as validateUsername } from './features/contacts/contactModel';
 import { buildSignPurpose, buildSignUsage, getSignBookType, inferSignLanguage, normalizeSignText } from './features/learning/signPresentation';
 import { formatPracticeTime, radarPolygonPoints, toPointArray } from './features/progress/progressPresentation';
+import { syncPageSeo } from './features/seo/seoMetadata';
+import { rankAndFilterItems, useDebouncedValue } from './features/search/smartSearch';
 import { buildSettingsSections, buildSettingsWorkspaceRecord, createDefaultSettings, filterSettingsSections, loadPersistedSettings, resolveWorkspaceSettings, SIGNOVA_SETTINGS_STORAGE_KEY, SIGNOVA_SETTINGS_WORKSPACE_ID } from './features/settings/settingsModel';
 import { buildHistoryDeletionTargets, mayPersistChatHistory, mayProcessCamera, mayShareProfile, } from './features/settings/privacyPolicy';
 import { buildChatAttachmentMessage, buildDirectChatAttachmentDescriptor, validateChatAttachmentFile } from './features/chat/attachmentModel';
@@ -647,16 +649,14 @@ function App() {
     () => Object.fromEntries(signLibrary.map((item) => [item.label, item])),
     [signLibrary],
   );
-  const filteredSigns = useMemo(() => {
-    const query = signSearch.trim().toLowerCase();
-    if (!query) return signLibrary;
-    return signLibrary.filter((item) => (
-      String(item.sign || '').toLowerCase().includes(query)
-      || String(item.label || '').toLowerCase().includes(query)
-      || String(item.hint || '').toLowerCase().includes(query)
-      || String(item.language || '').toLowerCase().includes(query)
-    ));
-  }, [signLibrary, signSearch]);
+  const debouncedSignSearch = useDebouncedValue(signSearch, 150);
+  const filteredSigns = useMemo(() => (
+    rankAndFilterItems(
+      signLibrary,
+      debouncedSignSearch,
+      (item) => [item.sign, item.label, item.hint, item.language],
+    )
+  ), [debouncedSignSearch, signLibrary]);
   const categorizedLibrarySigns = useMemo(() => {
     const fallbackLanguage = settings.translation.language === 'ISL Gloss' ? 'ISL' : settings.translation.language;
     return filteredSigns.reduce((books, item) => {
@@ -6442,6 +6442,7 @@ function App() {
     const isProfilePage = ['profile', 'publicProfile', 'signovaPro'].includes(activePanel);
     root.classList.toggle('signovaProfilePage', isProfilePage);
     body.classList.toggle('signovaProfilePage', isProfilePage);
+    syncPageSeo(activePanel);
     return () => {
       Object.values(pageClasses).forEach((className) => {
         root.classList.remove(className);
@@ -7420,6 +7421,8 @@ function App() {
                 onSpeak={(text, language) => speak(text, language || settings.account.preferredLanguage)}
                 videoRef={attachLocalTrackingVideo}
                 canvasRef={canvasRef}
+                appProgressStats={appProgressStats}
+                dailyGoal={settings.practice.dailyGoal}
               />
             </Suspense>
           )}
@@ -7777,6 +7780,8 @@ function App() {
               showAllAchievements={showAllAchievements}
               setShowAllAchievements={setShowAllAchievements}
               setStatus={setStatus}
+              openPanel={openPanel}
+              libraryBooks={libraryBooks}
             />
           )}
 

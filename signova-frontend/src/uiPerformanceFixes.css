@@ -4216,7 +4216,8 @@ body.signovaPremiumDarkPage .messageToolWindow,
 /* 0. Remove .signToolsPane and .workRail padding/height constraints so inner scroll containers reach the viewport edge */
 html body .messengerShell.learnMode > .signToolsPane,
 html body .messengerShell.libraryMode > .signToolsPane,
-html body .messengerShell.communityMode > .signToolsPane {
+html body .messengerShell.communityMode > .signToolsPane,
+html body .messengerShell.progressMode > .signToolsPane {
   padding: 0 !important;
   margin: 0 !important;
   height: 100% !important;
@@ -4228,7 +4229,8 @@ html body .messengerShell.communityMode > .signToolsPane {
 
 html body .messengerShell.learnMode > .signToolsPane > .workRail,
 html body .messengerShell.libraryMode > .signToolsPane > .workRail,
-html body .messengerShell.communityMode > .signToolsPane > .workRail {
+html body .messengerShell.communityMode > .signToolsPane > .workRail,
+html body .messengerShell.progressMode > .signToolsPane > .workRail {
   padding: 0 !important;
   margin: 0 !important;
   width: 100% !important;
@@ -5659,5 +5661,1183 @@ body.signovaPremiumDarkPage .snvPracticeText strong,
 body.signovaPremiumDarkPage .snvBottomCardHead strong,
 body.signovaPremiumDarkPage .snvTodayStats strong,
 body.signovaPremiumDarkPage .snvWordSpotlight strong {
+  color: #f8fafc !important;
+}
+
+
+/* =====================================================================
+   7. Progress Page: Clean Minimal Redesign & Smooth Scroll
+   ===================================================================== */
+body.signovaProgressPage .progressScrollRail {
+  display: none !important;
+}
+
+body.signovaProgressPage .progressDashboard.progressMinimalShell {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 18px 24px 28px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scroll-behavior: smooth !important;
+  overscroll-behavior: contain !important;
+  background: linear-gradient(180deg, #f5f7fc 0%, #eef2fb 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(37, 99, 235, 0.32) transparent !important;
+}
+
+body.signovaProgressPage .progressDashboard.progressMinimalShell::-webkit-scrollbar {
+  width: 6px !important;
+  display: block !important;
+}
+
+body.signovaProgressPage .progressDashboard.progressMinimalShell::-webkit-scrollbar-thumb {
+  background: rgba(37, 99, 235, 0.3) !important;
+  border-radius: 999px !important;
+}
+
+.progressTopBar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  padding: 12px 18px !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04) !important;
+  flex-shrink: 0 !important;
+}
+
+.progressBrand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.progressBrandIcon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: rgba(37, 99, 235, 0.1) !important;
+  color: #2563eb !important;
+}
+
+.progressBrand > div {
+  display: grid !important;
+  gap: 1px !important;
+}
+
+.progressBrand span {
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  color: #64748b !important;
+  text-transform: uppercase !important;
+}
+
+.progressBrand strong {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: #0f172a !important;
+}
+
+.progressHeaderRight {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.progressLivePill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  background: rgba(34, 197, 94, 0.1) !important;
+  color: #15803d !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.progressLivePill i {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #22c55e !important;
+  display: inline-block !important;
+}
+
+.progressHeaderBtnOutline,
+.progressHeaderBtnPrimary,
+.progressMilestoneCta {
+  height: 38px !important;
+  padding: 0 15px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, box-shadow 140ms ease !important;
+}
+
+.progressHeaderBtnOutline {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+}
+
+.progressHeaderBtnPrimary,
+.progressMilestoneCta {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24) !important;
+}
+
+.progressHeaderBtnOutline:hover,
+.progressHeaderBtnPrimary:hover,
+.progressMilestoneCta:hover {
+  transform: translateY(-1px) !important;
+}
+
+body.signovaProgressPage .progressMinimalShell .overallProgressCard,
+body.signovaProgressPage .progressMinimalShell .progressStatCard,
+body.signovaProgressPage .progressMinimalShell .skillsOverviewCard,
+body.signovaProgressPage .progressMinimalShell .weeklyActivityCard,
+body.signovaProgressPage .progressMinimalShell .achievementCard,
+body.signovaProgressPage .progressMinimalShell .milestoneCard {
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045) !important;
+}
+
+body.signovaProgressPage .progressMinimalShell .activeProgressMetric {
+  border-color: #2563eb !important;
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.12) !important;
+}
+
+.progressBookRows {
+  display: grid !important;
+  gap: 10px !important;
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+}
+
+.progressBookMiniRow {
+  display: grid !important;
+  grid-template-columns: minmax(120px, 1.2fr) minmax(80px, 2fr) auto !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.progressBookMiniRow span {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.progressBookMiniRow > div {
+  height: 7px !important;
+  border-radius: 999px !important;
+  background: #e2e8f0 !important;
+  overflow: hidden !important;
+}
+
+.progressBookMiniRow > div i {
+  display: block !important;
+  height: 100% !important;
+  border-radius: 999px !important;
+  background: linear-gradient(90deg, #2563eb, #6366f1) !important;
+}
+
+.progressBookMiniRow em {
+  font-style: normal !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  color: #2563eb !important;
+  min-width: 34px !important;
+  text-align: right !important;
+}
+
+@media (max-width: 760px) {
+  body.signovaProgressPage .progressDashboard.progressMinimalShell {
+    padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+body.signovaPremiumDarkPage .progressDashboard.progressMinimalShell {
+  background: #0b1116 !important;
+  color: #f8fafc !important;
+}
+
+body.signovaPremiumDarkPage .progressTopBar,
+body.signovaPremiumDarkPage .progressMinimalShell .overallProgressCard,
+body.signovaPremiumDarkPage .progressMinimalShell .progressStatCard,
+body.signovaPremiumDarkPage .progressMinimalShell .skillsOverviewCard,
+body.signovaPremiumDarkPage .progressMinimalShell .weeklyActivityCard,
+body.signovaPremiumDarkPage .progressMinimalShell .achievementCard,
+body.signovaPremiumDarkPage .progressMinimalShell .milestoneCard {
+  background: #11191d !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+body.signovaPremiumDarkPage .progressBrand strong,
+body.signovaPremiumDarkPage .progressBookMiniRow span {
+  color: #f8fafc !important;
+}
+
+
+/* =====================================================================
+   8. Community Page: Clean Minimal Mockup & Apple-Style Carousels
+   ===================================================================== */
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 18px 24px 32px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scroll-behavior: smooth !important;
+  overscroll-behavior: contain !important;
+  background: linear-gradient(180deg, #f6f7fd 0%, #eff2fb 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell .communityTopBar {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  grid-template-columns: none !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  min-height: 54px !important;
+  height: auto !important;
+  padding: 2px 4px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+
+.communityBrandLeft {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.communityBrandIcon {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.22) !important;
+}
+
+.communityBrandName {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: #1e1b4b !important;
+  letter-spacing: -0.02em !important;
+}
+
+.communityHeaderDivider {
+  width: 1px !important;
+  height: 20px !important;
+  background: rgba(148, 163, 184, 0.35) !important;
+}
+
+.communityBrandSub {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+}
+
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell .communityHeaderActions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+}
+
+.communitySearchBar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 40px !important;
+  min-width: 240px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  color: #64748b !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03) !important;
+}
+
+.communitySearchBar input {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  width: 100% !important;
+  font-size: 13px !important;
+  color: #0f172a !important;
+}
+
+.communityHeaderCreateIconBtn {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: 13px !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24) !important;
+  transition: transform 140ms ease !important;
+}
+
+.communityHeaderCreateIconBtn:hover {
+  transform: translateY(-1px) !important;
+}
+
+.communityAvatarBtn {
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(99, 102, 241, 0.28) !important;
+  background: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  position: relative !important;
+}
+
+.communityAvatarBtn img,
+.communityAvatarBtn > span {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  display: grid !important;
+  place-items: center !important;
+  background: linear-gradient(135deg, #6366f1, #3b82f6) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+
+.communityAvatarChevron {
+  font-style: normal !important;
+  color: #64748b !important;
+  font-size: 12px !important;
+}
+
+.communityAvatarDropdown {
+  position: absolute !important;
+  right: 0 !important;
+  top: 48px !important;
+  z-index: 80 !important;
+  min-width: 220px !important;
+  padding: 6px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12) !important;
+  display: grid !important;
+  gap: 2px !important;
+}
+
+.communityAvatarDropdown button {
+  text-align: left !important;
+  padding: 9px 12px !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #0f172a !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.communityAvatarDropdown button:hover {
+  background: #f1f5f9 !important;
+}
+
+/* Filter Pills */
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell .communityFeedTabs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  padding: 2px 0 !important;
+  scrollbar-width: none !important;
+  flex-shrink: 0 !important;
+}
+
+.communityMinimalShell .communityFeedTabs button {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  height: 36px !important;
+  padding: 0 15px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  background: #ffffff !important;
+  color: #475569 !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+}
+
+.communityMinimalShell .communityFeedTabs button.activeFeedTab {
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.26) !important;
+}
+
+.communityFilterIcon {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+/* Main 2-Column Layout */
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell .communitySocialLayout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.85fr) !important;
+  gap: 18px !important;
+  align-items: start !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  flex-shrink: 0 !important;
+}
+
+body.signovaCommunityFeedPage .communityPage.communityMinimalShell .communitySocialFeed {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* Hero Welcome Card */
+.communityHeroCard {
+  display: grid !important;
+  grid-template-columns: 180px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 20px !important;
+  padding: 22px 26px !important;
+  min-height: 205px !important;
+  height: auto !important;
+  flex-shrink: 0 !important;
+  border-radius: 22px !important;
+  background: linear-gradient(135deg, #e0e7ff 0%, #f5f3ff 55%, #ffffff 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.16) !important;
+  box-shadow: 0 12px 30px rgba(79, 70, 229, 0.07) !important;
+}
+
+.communityHeroVisual {
+  width: 170px !important;
+  height: 170px !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.communityHeroVisual img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+.communityHeroCopy {
+  display: grid !important;
+  gap: 10px !important;
+  justify-items: start !important;
+}
+
+.communityHeroBadge {
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  background: rgba(99, 102, 241, 0.14) !important;
+  color: #4f46e5 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.communityHeroCopy h2 {
+  margin: 0 !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  color: #0f172a !important;
+}
+
+.communityHeroCopy p {
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  color: #475569 !important;
+}
+
+.communityHeroBtns {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin-top: 4px !important;
+}
+
+.communityHeroPrimary {
+  height: 40px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.25) !important;
+}
+
+.communityHeroSecondary {
+  height: 40px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+/* Apple Music-Style Horizontal Carousel */
+.communityCarouselSection {
+  display: grid !important;
+  gap: 12px !important;
+  padding: 18px 20px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+  height: auto !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04) !important;
+}
+
+.communitySectionRowHead,
+.communitySideHead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+
+.communitySectionTitleLeft {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+}
+
+.communitySectionIconPurple {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 50% !important;
+  background: #6366f1 !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.communitySectionRowHead strong,
+.communitySideHead strong {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+}
+
+.communitySeeAllLink {
+  border: 0 !important;
+  background: transparent !important;
+  color: #4f46e5 !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+.communityCarouselWrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+.communityHorizontalTrack {
+  display: flex !important;
+  gap: 14px !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x mandatory !important;
+  scroll-behavior: smooth !important;
+  scrollbar-width: none !important;
+  padding: 4px 2px !important;
+  width: 100% !important;
+}
+
+.communityHorizontalTrack::-webkit-scrollbar,
+.communityCreatorsTrack::-webkit-scrollbar,
+.communityTopicsTrack::-webkit-scrollbar {
+  display: none !important;
+}
+
+.communityMediaCard {
+  flex: 0 0 210px !important;
+  scroll-snap-align: start !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  overflow: hidden !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04) !important;
+  transition: transform 150ms ease !important;
+}
+
+.communityMediaCard:hover {
+  transform: translateY(-2px) !important;
+}
+
+.communityMediaThumb {
+  position: relative !important;
+  height: 118px !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  background: linear-gradient(135deg, #e0e7ff, #f3e8ff) !important;
+}
+
+.communityMediaThumb.tone-sky {
+  background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important;
+}
+
+.communityMediaThumb.tone-teal {
+  background: linear-gradient(135deg, #ccfbf1, #e0f2fe) !important;
+}
+
+.communityMediaThumb.tone-rose {
+  background: linear-gradient(135deg, #ffe4e6, #fce7f3) !important;
+}
+
+.communityMediaThumb img,
+.communityMediaThumb video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.communityThumbEmoji {
+  font-size: 40px !important;
+}
+
+.communityDurationBadge {
+  position: absolute !important;
+  right: 8px !important;
+  top: 8px !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.68) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+
+.communityMediaBody {
+  padding: 11px 12px !important;
+  display: grid !important;
+  gap: 8px !important;
+}
+
+.communityMediaBody strong {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.communityMediaFooter {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font-size: 12px !important;
+  color: #64748b !important;
+}
+
+.communityMediaFooter button {
+  border: 0 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+  font-size: 13px !important;
+}
+
+.communityCarouselArrow {
+  position: absolute !important;
+  z-index: 4 !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  font-size: 18px !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12) !important;
+}
+
+.communityCarouselArrow.left { left: 6px !important; }
+.communityCarouselArrow.right { right: 6px !important; }
+
+/* Right Sidebar Cards */
+.communityMinimalShell .communityDiscoveryRail {
+  display: grid !important;
+  gap: 16px !important;
+  padding-bottom: 12px !important;
+}
+
+.communitySideCard {
+  padding: 16px 18px !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04) !important;
+  display: grid !important;
+  gap: 12px !important;
+}
+
+.communitySideTitleGroup {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+}
+
+.communitySideTitleIcon {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: rgba(99, 102, 241, 0.14) !important;
+  color: #4f46e5 !important;
+  font-size: 13px !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.communityQuickActionsGrid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.communityQuickTile {
+  padding: 12px 4px !important;
+  border-radius: 16px !important;
+  border: 0 !important;
+  background: #f5f6ff !important;
+  display: grid !important;
+  justify-items: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  text-align: center !important;
+  transition: transform 140ms ease, background-color 140ms ease !important;
+}
+
+.communityQuickTile:hover {
+  background: #ebefff !important;
+  transform: translateY(-1px) !important;
+}
+
+.communityQuickCircleIcon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  background: rgba(99, 102, 241, 0.14) !important;
+  color: #4f46e5 !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.communityQuickTile small {
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  color: #1e1b4b !important;
+  line-height: 1.2 !important;
+}
+
+.communitySideCarouselWrap {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.communitySideArrow {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 18px !important;
+  cursor: pointer !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.communityCreatorsTrack,
+.communityTopicsTrack {
+  display: flex !important;
+  gap: 10px !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x mandatory !important;
+  scroll-behavior: smooth !important;
+  scrollbar-width: none !important;
+}
+
+.communityCreatorSlide {
+  flex: 0 0 100% !important;
+  scroll-snap-align: start !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.communityCreatorCircle {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, #6366f1, #3b82f6) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.communityCreatorMeta {
+  flex: 1 !important;
+  min-width: 0 !important;
+  display: grid !important;
+}
+
+.communityCreatorMeta strong {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.communityCreatorMeta small {
+  font-size: 11px !important;
+  color: #64748b !important;
+}
+
+.followPillBtn,
+.isFollowingBtn {
+  height: 30px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+
+.followPillBtn {
+  border: 0 !important;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #ffffff !important;
+}
+
+.isFollowingBtn {
+  border: 1px solid rgba(99, 102, 241, 0.3) !important;
+  background: #eef2ff !important;
+  color: #4f46e5 !important;
+}
+
+.communityCarouselDots {
+  display: flex !important;
+  justify-content: center !important;
+  gap: 5px !important;
+}
+
+.communityCarouselDots i {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: rgba(148, 163, 184, 0.4) !important;
+  display: block !important;
+}
+
+.communityCarouselDots i.activeDot {
+  background: #6366f1 !important;
+  width: 14px !important;
+  border-radius: 999px !important;
+}
+
+.communityTopicChip {
+  flex: 0 0 auto !important;
+  scroll-snap-align: start !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(99, 102, 241, 0.18) !important;
+  background: #f5f7ff !important;
+  color: #4f46e5 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+
+/* Full-Page See All Expanded View */
+.communityExpandedPage {
+  display: grid !important;
+  gap: 16px !important;
+}
+
+.communityExpandedHeader {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+.communityExpandedHeader strong {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+}
+
+.communityBackBtn {
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+.communityExpandedGrid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.communityExpandedActionsGrid,
+.communityExpandedCreatorsGrid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.communityExpandedActionTile,
+.communityExpandedCreatorCard {
+  padding: 18px !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+.communityExpandedCreatorCard {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  cursor: default !important;
+}
+
+.communityExpandedTopicsGrid {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+}
+
+.communityTopicPillLarge {
+  padding: 10px 18px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(99, 102, 241, 0.22) !important;
+  background: #ffffff !important;
+  color: #4f46e5 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+/* Composer Modal */
+.communityComposerOverlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  background: rgba(15, 23, 42, 0.45) !important;
+  backdrop-filter: blur(6px) !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 18px !important;
+}
+
+.communityComposerModal {
+  width: min(100%, 520px) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  padding: 20px !important;
+  display: grid !important;
+  gap: 14px !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2) !important;
+}
+
+.communityComposerModalHead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+.communityComposerModalHead button {
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 20px !important;
+  cursor: pointer !important;
+}
+
+.communityComposerModal textarea {
+  width: 100% !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  padding: 12px !important;
+  font-size: 14px !important;
+  resize: vertical !important;
+}
+
+.communityComposerModalFoot {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+
+.communityComposerModalLeft {
+  display: flex !important;
+  gap: 8px !important;
+}
+
+.communityComposerModalLeft button {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  background: #f8fafc !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+@media (max-width: 1020px) {
+  .communityMinimalShell .communitySocialLayout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  body.signovaCommunityFeedPage .communityPage.communityMinimalShell {
+    padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .communityHeroCard {
+    grid-template-columns: minmax(0, 1fr) !important;
+    text-align: center !important;
+  }
+
+  .communityHeroVisual {
+    margin: 0 auto !important;
+  }
+
+  .communityHeroCopy {
+    justify-items: center !important;
+  }
+
+  .communityQuickActionsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+body.signovaPremiumDarkPage .communityPage.communityMinimalShell {
+  background: #0b1116 !important;
+  color: #f8fafc !important;
+}
+
+body.signovaPremiumDarkPage .communityCarouselSection,
+body.signovaPremiumDarkPage .communitySideCard,
+body.signovaPremiumDarkPage .communityMediaCard,
+body.signovaPremiumDarkPage .communitySearchBar,
+body.signovaPremiumDarkPage .communityMinimalShell .communityFeedTabs button:not(.activeFeedTab),
+body.signovaPremiumDarkPage .communityComposerModal {
+  background: #11191d !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  color: #f8fafc !important;
+}
+
+body.signovaPremiumDarkPage .communityBrandName,
+body.signovaPremiumDarkPage .communityBrandSub,
+body.signovaPremiumDarkPage .communityHeroCopy h2,
+body.signovaPremiumDarkPage .communitySectionRowHead strong,
+body.signovaPremiumDarkPage .communitySideHead strong,
+body.signovaPremiumDarkPage .communityMediaBody strong,
+body.signovaPremiumDarkPage .communityCreatorMeta strong {
   color: #f8fafc !important;
 }

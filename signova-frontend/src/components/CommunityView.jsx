@@ -1,35 +1,43 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { CommunityActionIcon, CommunityFeedVideo } from './AppPresentation';
+import { rankAndFilterItems, useDebouncedValue } from '../features/search/smartSearch';
+
+const FILTER_META = [
+  { id: 'For You', icon: '★' },
+  { id: 'Reels', icon: '▶' },
+  { id: 'Following', icon: '👥' },
+  { id: 'ISL', icon: '🌐' },
+  { id: 'ASL', icon: '🌐' },
+  { id: 'Emergency', icon: '🛡' },
+  { id: 'Daily Use', icon: '☀' },
+];
+
+const POPULAR_FALLBACK_CARDS = [
+  { id: 'pop-hello', title: "How to sign 'Hello'?", duration: '00:45', likes: '12.4K', tone: 'lavender', emoji: '👋', tag: 'Daily Use' },
+  { id: 'pop-daily', title: 'Daily use signs', duration: '01:12', likes: '8.7K', tone: 'sky', emoji: '🙌', tag: 'Daily Use' },
+  { id: 'pop-numbers', title: 'Learn Numbers (1-10)', duration: '00:38', likes: '15.2K', tone: 'indigo', emoji: '✌️', tag: 'ASL' },
+  { id: 'pop-basic', title: 'Basic Conversation', duration: '01:20', likes: '10.1K', tone: 'teal', emoji: '🤟', tag: 'ISL' },
+  { id: 'pop-help', title: 'Emergency Help Signs', duration: '00:54', likes: '9.4K', tone: 'rose', emoji: '🆘', tag: 'Emergency' },
+];
+
+const DEFAULT_TOPICS = ['#SignLanguage', '#NeedHelp', '#ThankYou', '#Nicetomeetyou', '#DailyUse', '#ISL', '#ASL', '#LearningTips'];
 
 export default function CommunityView({
   communityNotificationsOpen,
   setCommunityNotificationsOpen,
-  communityNotifications,
+  communityNotifications = [],
   setDismissedCommunityNotificationIds,
   setActivePanel,
-  communityProfile,
+  communityProfile = {},
   isSignovaProActive,
   communityAvatarOpen,
   setCommunityAvatarOpen,
-  communityAvatarInitials,
+  communityAvatarInitials = 'S',
   signovaProBadgeLabel,
-  communityIdentityEditing,
-  setCommunityIdentityEditing,
-  updateAvatarSetting,
-  normalizeUsername,
-  SIGNOVA_AVATAR_ASSETS,
-  applyCommunityAvatarPreset,
-  generateCommunityAvatarFromAssets,
-  saveAvatarCustomization,
-  deleteAvatarCustomization,
-  undoAvatarCustomization,
-  avatarUndoStack,
-  redoAvatarCustomization,
-  avatarRedoStack,
   communityFeedTabsRef,
   communityFeedFilter,
   setCommunityFeedFilter,
-  visibleCommunityPosts,
+  visibleCommunityPosts = [],
   toggleCommunityCreatorFollow,
   communityPostMenu,
   setCommunityPostMenu,
@@ -42,446 +50,788 @@ export default function CommunityView({
   showCommunityPostLikes,
   openCommunityPostComments,
   shareCommunityPost,
-  communityLikeDetails,
+  communityLikeDetails = {},
   communityComposerMedia,
-  communityComposerReview,
+  communityComposerReview = { stage: 'idle', checks: [], suggestions: [], confirmed: false },
   setCommunityComposerReview,
-  communityDraft,
+  communityDraft = '',
   setCommunityDraft,
-  communityUpload,
+  communityUpload = { stage: 'idle', progress: 0 },
   cancelCommunityUpload,
   publishCommunityPost,
   communityComposerKind,
   setCommunityComposerKind,
   communityComposerFileInputRef,
   addCommunityComposerMedia,
-  topContributors,
-  trendingSigns,
+  topContributors = [],
+  trendingSigns = [],
   setCommunityComposerMedia,
-  onOpenCommunityGateway,
 }) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedSection, setExpandedSection] = useState(null); // null | 'popular' | 'actions' | 'creators' | 'topics'
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [bookmarkedIds, setBookmarkedIds] = useState({});
+  const [followedCreators, setFollowedCreators] = useState({});
+  const [creatorPageIndex, setCreatorPageIndex] = useState(0);
+
+  const popularTrackRef = useRef(null);
+  const creatorsTrackRef = useRef(null);
+  const topicsTrackRef = useRef(null);
+  const popularSectionRef = useRef(null);
+
+  const debouncedQuery = useDebouncedValue(searchQuery, 150);
+  const normalizedQuery = debouncedQuery.trim().toLowerCase();
+
+  const filteredPosts = useMemo(() => (
+    rankAndFilterItems(
+      visibleCommunityPosts,
+      normalizedQuery,
+      (post) => [post.sign, post.text, post.name, ...(post.tags || [])],
+    )
+  ), [normalizedQuery, visibleCommunityPosts]);
+
+  const popularCards = useMemo(() => {
+    const base = visibleCommunityPosts.length
+      ? visibleCommunityPosts.map((post) => ({
+          id: post.id,
+          title: post.sign || post.text || 'Community Sign',
+          duration: post.duration || '00:45',
+          likes: String(post.stats?.likes || 0),
+          mediaUrl: post.thumbnailUrl || post.mediaUrl,
+          mediaType: post.mediaType,
+          tone: 'indigo',
+          emoji: '🤟',
+          tag: post.tags?.[0] || 'Sign',
+          post,
+        }))
+      : POPULAR_FALLBACK_CARDS;
+    return rankAndFilterItems(base, normalizedQuery, (card) => [card.title, card.tag]);
+  }, [normalizedQuery, visibleCommunityPosts]);
+
+  const creatorsList = useMemo(() => {
+    const base = topContributors.length
+      ? topContributors
+      : [{
+          name: communityProfile?.name || 'Akshat Sharma',
+          avatar: communityAvatarInitials || 'S',
+          signsCreated: 12,
+          label: 'Signer · Mentor',
+          followers: '2.5K followers',
+        }];
+    return rankAndFilterItems(base, normalizedQuery, (creator) => [creator.name, creator.label]);
+  }, [communityAvatarInitials, communityProfile?.name, normalizedQuery, topContributors]);
+
+  const topicsList = useMemo(() => {
+    const base = trendingSigns.length
+      ? trendingSigns.map((sign) => `#${String(sign.title || '').replace(/\s+/g, '')}`)
+      : DEFAULT_TOPICS;
+    return rankAndFilterItems(base, normalizedQuery, (topic) => [topic]);
+  }, [normalizedQuery, trendingSigns]);
+
+  function scrollCarousel(ref, direction) {
+    const node = ref.current;
+    if (!node) return;
+    const step = Math.max(220, Math.round(node.clientWidth * 0.72));
+    node.scrollBy({ left: direction * step, behavior: 'smooth' });
+  }
+
+  function toggleBookmark(id) {
+    setBookmarkedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function toggleFollowCreator(name) {
+    setFollowedCreators((prev) => ({ ...prev, [name]: !prev[name] }));
+  }
+
+  function openQuickComposer(kind = 'post') {
+    setCommunityComposerKind?.(kind);
+    setComposerOpen(true);
+    if (kind === 'reel' || kind === 'media') {
+      setTimeout(() => communityComposerFileInputRef?.current?.click(), 80);
+    }
+  }
+
   return (
-    <section className="communityPage" aria-label="Signova community dashboard">
+    <section className="communityPage communityMinimalShell" aria-label="Signova community dashboard">
+      <input
+        ref={communityComposerFileInputRef}
+        type="file"
+        accept={communityComposerKind === 'reel' ? 'video/*' : 'image/*,video/*'}
+        onChange={(event) => {
+          addCommunityComposerMedia?.(event);
+          setComposerOpen(true);
+        }}
+        style={{ display: 'none' }}
+      />
+
+      {/* Top Header Bar */}
       <header className="communityTopBar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <strong>Signova Community Content</strong>
-          <button
-            type="button"
-            className="communityCreatorGatewayBtn"
-            onClick={onOpenCommunityGateway}
-            title="Configure your Community Creator / Developer ID & AI Training contribution"
-          >
-            <span>✦</span>
-            <span>{communityProfile?.name || 'Creator Persona'}</span>
-            {communityProfile?.aiDatasetConsent && <span className="communityAiBadge">AI Contributor</span>}
-          </button>
+        <div className="communityBrandLeft">
+          <span className="communityBrandIcon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <strong className="communityBrandName">Signova</strong>
+          <span className="communityHeaderDivider" aria-hidden="true" />
+          <span className="communityBrandSub">Community Content</span>
         </div>
-        <div className="communityNotificationWrap">
+
+        <div className="communityHeaderActions">
+          <label className="communitySearchBar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search content..."
+              aria-label="Search community content"
+            />
+          </label>
+
+          {/* Create Icon Button near Bell Icon (opens original 4-step Create Sign flow) */}
           <button
             type="button"
-            className={communityNotificationsOpen ? 'communityIconButton activeCommunityNotification' : 'communityIconButton'}
-            aria-label="Notifications"
-            aria-expanded={communityNotificationsOpen}
-            onClick={() => setCommunityNotificationsOpen((open) => !open)}
+            className="communityHeaderCreateIconBtn"
+            onClick={() => {
+              setCommunityNotificationsOpen?.(false);
+              setActivePanel('communityCreate');
+            }}
+            aria-label="Create community sign"
+            title="Create community sign"
           >
-            {communityNotifications.length > 0 && (
-              <span className="notificationDot">{Math.min(99, communityNotifications.length)}</span>
-            )}
-            <span className="communityBellIcon" aria-hidden="true"><i /></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
           </button>
-          {communityNotificationsOpen && (
-            <div className="communityNotificationPanel" role="dialog" aria-label="Community notifications">
-              <div className="communityNotificationHeader">
-                <span>Notifications</span>
-                <div>
-                  <button
-                    type="button"
-                    className="clearCommunityNotifications"
-                    onClick={() => setDismissedCommunityNotificationIds((ids) => [...new Set([...ids, ...communityNotifications.map((item) => item.id)])])}
-                    aria-label="Clear all notifications"
-                    disabled={!communityNotifications.length}
-                  >
-                    <i aria-hidden="true" />
-                  </button>
-                  <button type="button" onClick={() => setCommunityNotificationsOpen(false)} aria-label="Close notifications">×</button>
-                </div>
-              </div>
-              <div className="communityNotificationList">
-                {communityNotifications.length ? communityNotifications.map((item) => (
-                  <button type="button" className={`communityNotificationItem ${item.tone}`} key={item.id}>
-                    <span>{item.icon}</span>
-                    <strong>{item.title}</strong>
-                    <small>{item.detail}</small>
-                  </button>
-                )) : (
-                  <p className="communityNotificationEmpty">No real notifications yet.</p>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-        <button type="button" className="communityCreateSignButton" onClick={() => { setCommunityNotificationsOpen(false); setActivePanel('communityCreate'); }} aria-label="Create community sign">
-          <span className="communityCreateSign3dIcon" aria-hidden="true"><i /><b /><em>+</em></span>
-        </button>
-        <div className="communityAvatarWrap">
-          <button
-            type="button"
-            className={`communityAvatar avatarTone-${communityProfile.avatarTone || 'cyan'} avatarMode-${communityProfile.avatarMode || '3d'} avatarMood-${communityProfile.avatarMood || 'calm'} avatarAccessory-${communityProfile.avatarAccessory || 'none'} ${isSignovaProActive ? 'proCommunityAvatar' : ''}`}
-            aria-label="Customize public creator profile"
-            aria-expanded={communityAvatarOpen}
-            onClick={() => { setCommunityAvatarOpen(false); setActivePanel('publicProfile'); }}
-          >
-            {communityProfile.avatarImage ? <img src={communityProfile.avatarImage} alt="" /> : <span className="avatarGlyph" aria-hidden="true"><i /><i /><i /></span>}
-            <span className="avatarAccessoryMark" aria-hidden="true" />
-            <em>{communityAvatarInitials}</em>
-            {isSignovaProActive && <b className="communityProMark" aria-label={signovaProBadgeLabel}>PRO</b>}
-          </button>
-          {communityAvatarOpen && (
-            <div className="communityAvatarPanel" role="dialog" aria-label="Customize public creator profile">
-              <div className="avatarPanelHeader">
-                <div>
-                  <span>Creator Studio</span>
-                  <strong>{communityProfile.username ? 'Your public profile is ready' : 'Create your public profile'}</strong>
-                  <small>{communityProfile.username || '@signova.creator'} · posts, signs, groups</small>
-                </div>
-                <button type="button" onClick={() => { setCommunityAvatarOpen(false); setCommunityIdentityEditing(false); }} aria-label="Close avatar customizer">×</button>
-              </div>
 
-              <div className="avatarStudioPreview">
-                <span className={`communityAvatar avatarTone-${communityProfile.avatarTone || 'cyan'} avatarMode-${communityProfile.avatarMode || '3d'} avatarMood-${communityProfile.avatarMood || 'calm'} avatarAccessory-${communityProfile.avatarAccessory || 'none'}`}>
-                  {communityProfile.avatarImage ? <img src={communityProfile.avatarImage} alt="" /> : <span className="avatarGlyph" aria-hidden="true"><i /><i /><i /></span>}
-                  <span className="avatarAccessoryMark" aria-hidden="true" />
-                  <em>{communityAvatarInitials}</em>
-                </span>
-                <div>
-                  <strong>{communityProfile.name || 'Signova Creator'}</strong>
-                  <small>{communityProfile.bio || 'Public creator profile for Signova community.'}</small>
-                </div>
-              </div>
-
-              {!communityIdentityEditing ? (
-                <div className="avatarIdentitySummary">
-                  <span><b>Name</b>{communityProfile.name || 'Signova Creator'}</span>
-                  <span><b>Username</b>{communityProfile.username || '@signova.creator'}</span>
-                  <button type="button" onClick={() => setCommunityIdentityEditing(true)}>Edit identity</button>
-                </div>
-              ) : (
-                <div className="avatarIdentityEditor">
-                  <label className="avatarField">
-                    <span>Creator name</span>
-                    <input value={communityProfile.name} onChange={(event) => updateAvatarSetting('name', event.target.value)} />
-                  </label>
-                  <label className="avatarField">
-                    <span>Creator username</span>
-                    <input value={communityProfile.username} onChange={(event) => updateAvatarSetting('username', normalizeUsername(event.target.value))} />
-                  </label>
-                  <label className="avatarField">
-                    <span>Public bio</span>
-                    <input value={communityProfile.bio} onChange={(event) => updateAvatarSetting('bio', event.target.value)} />
-                  </label>
-                  <label className="avatarField">
-                    <span>Initials</span>
-                    <input
-                      value={communityProfile.avatarInitials}
-                      maxLength={2}
-                      onChange={(event) => updateAvatarSetting('avatarInitials', event.target.value.toUpperCase())}
-                    />
-                  </label>
-                </div>
+          {/* Bell Icon */}
+          <div className="communityNotificationWrap">
+            <button
+              type="button"
+              className={communityNotificationsOpen ? 'communityIconButton activeCommunityNotification' : 'communityIconButton'}
+              aria-label="Notifications"
+              aria-expanded={communityNotificationsOpen}
+              onClick={() => setCommunityNotificationsOpen((open) => !open)}
+            >
+              {communityNotifications.length > 0 && (
+                <span className="notificationDot">{Math.min(99, communityNotifications.length)}</span>
               )}
+              <span className="communityBellIcon" aria-hidden="true"><i /></span>
+            </button>
 
-              <div className="avatarPresetGrid" aria-label="Create 3D avatar presets">
-                {SIGNOVA_AVATAR_ASSETS.map((preset) => (
-                  <button type="button" key={preset.label} onClick={() => applyCommunityAvatarPreset(preset)}>
-                    <span className={`presetAvatarDot avatarTone-${preset.tone}`}>{preset.image ? <img src={preset.image} alt="" /> : <i />}</span>
-                    <b>{preset.label}</b>
-                  </button>
-                ))}
-                <button type="button" className="avatarGenerateMixButton" onClick={generateCommunityAvatarFromAssets}>
-                  <span className="presetAvatarDot avatarTone-orange"><i /></span>
-                  <b>Generate mix</b>
-                </button>
-              </div>
-
-              <div className="avatarModeGrid" aria-label="Avatar render style">
-                <button type="button" className={communityProfile.avatarMode === '3d' ? 'activeAvatarMode' : ''} onClick={() => updateAvatarSetting('avatarMode', '3d')}>Soft 3D</button>
-                <button type="button" className={communityProfile.avatarMode === 'flat' ? 'activeAvatarMode' : ''} onClick={() => updateAvatarSetting('avatarMode', 'flat')}>Simple mark</button>
-              </div>
-              <div className="avatarMiniOptions" aria-label="Avatar details">
-                {[
-                  ['avatarMood', 'calm', 'Calm'],
-                  ['avatarMood', 'smile', 'Smile'],
-                  ['avatarAccessory', 'none', 'No item'],
-                  ['avatarAccessory', 'glasses', 'Glasses'],
-                  ['avatarAccessory', 'headset', 'Headset'],
-                ].map(([key, value, label]) => (
-                  <button
-                    type="button"
-                    className={communityProfile[key] === value ? 'activeAvatarMiniOption' : ''}
-                    key={`${key}-${value}`}
-                    onClick={() => updateAvatarSetting(key, value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="avatarToneGrid" aria-label="Avatar color">
-                {['cyan', 'purple', 'green', 'orange', 'pink'].map((tone) => (
-                  <button
-                    type="button"
-                    className={`avatarToneButton avatarTone-${tone} ${communityProfile.avatarTone === tone ? 'activeAvatarTone' : ''}`}
-                    key={tone}
-                    onClick={() => updateAvatarSetting('avatarTone', tone)}
-                    aria-label={`Use ${tone} avatar tone`}
-                  />
-                ))}
-              </div>
-              <div className="avatarActionRow" aria-label="Avatar actions">
-                <button type="button" onClick={saveAvatarCustomization} title="Save avatar" aria-label="Save avatar"><span className="avatarSaveIcon" /></button>
-                <button type="button" onClick={deleteAvatarCustomization} title="Reset avatar" aria-label="Reset avatar"><span className="avatarResetIcon" /></button>
-                <button type="button" onClick={undoAvatarCustomization} disabled={!avatarUndoStack.length} title="Undo avatar change" aria-label="Undo avatar change">↶</button>
-                <button type="button" onClick={redoAvatarCustomization} disabled={!avatarRedoStack.length} title="Redo avatar change" aria-label="Redo avatar change">↷</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </header>
-
-      <nav ref={communityFeedTabsRef} className="communityFeedTabs" aria-label="Community feed filters">
-        {['For You', 'Reels', 'Following', 'ISL', 'ASL', 'Emergency', 'Daily Use'].map((label) => (
-          <button type="button" className={communityFeedFilter === label ? 'activeFeedTab' : ''} key={label} onClick={() => setCommunityFeedFilter(label)}>{label}</button>
-        ))}
-      </nav>
-
-      <div className="communitySocialLayout">
-        <main className="communityFeed communitySocialFeed" aria-label="Community sign feed">
-          <div className="communityPostStream" aria-label="Scrollable community posts">
-            {visibleCommunityPosts.map((post) => (
-              <article className={`feedPostCard communitySocialPost ${post.mediaType === 'video' ? 'communityVideoPost' : ''}`} key={post.id}>
-                <header className="socialPostHeader">
-                  <span className={`communityAvatar socialCreatorAvatar avatarTone-${post.avatarTone || 'cyan'}`}>{post.avatarImage ? <img src={post.avatarImage} alt="" /> : post.avatar}</span>
+            {communityNotificationsOpen && (
+              <div className="communityNotificationPanel" role="dialog" aria-label="Community notifications">
+                <div className="communityNotificationHeader">
+                  <span>Notifications</span>
                   <div>
-                    <strong>{post.name}<span className="verifiedCreatorMark" aria-label="Verified creator">✓</span>{(post.isPremium || (isSignovaProActive && post.username === communityProfile.username)) && <span className="socialProCreatorMark" aria-label="Signova Pro member">PRO</span>}</strong>
-                    <small>{post.username || '@signova.creator'} · {post.level} · {post.time}</small>
-                  </div>
-                  <button type="button" className={post.following ? 'followCreatorButton followingCreatorButton' : 'followCreatorButton'} onClick={() => toggleCommunityCreatorFollow(post.id)}>
-                    {post.following ? 'Following' : 'Follow'}
-                  </button>
-                  <div className="communityPostMenuWrap">
                     <button
                       type="button"
-                      className="postMoreButton"
-                      aria-label="More post options"
-                      aria-expanded={communityPostMenu.postId === post.id}
-                      onClick={() => setCommunityPostMenu((menu) => menu.postId === post.id ? { postId: '', reportOpen: false } : { postId: post.id, reportOpen: false })}
-                    >•••</button>
-                    {communityPostMenu.postId === post.id && (
-                      <div className="communityPostOptionsMenu" role="menu">
-                        <button type="button" role="menuitem" onClick={() => downloadCommunityPost(post)}>
-                          <span className="postOptionIcon downloadPostIcon" aria-hidden="true"><i /></span>
-                          Download
-                        </button>
-                        {post.authorUid === authenticatedFirebaseUser?.uid && (
-                          <button type="button" role="menuitem" className="dangerPostOption" onClick={() => deleteCommunityPost(post)}>
-                            <span className="postOptionIcon deletePostIcon" aria-hidden="true"><i /></span>
-                            Delete post
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-expanded={communityPostMenu.reportOpen}
-                          onClick={() => setCommunityPostMenu((menu) => ({ ...menu, reportOpen: !menu.reportOpen }))}
-                        >
-                          <span className="postOptionIcon reportPostIcon" aria-hidden="true"><i /></span>
-                          Report content
-                          <em>›</em>
-                        </button>
-                        {communityPostMenu.reportOpen && (
-                          <div className="communityReportSubmenu">
-                            <button type="button" onClick={() => handleCommunityPostReport(post, 'not-interested')}>Not interested</button>
-                            <button type="button" onClick={() => handleCommunityPostReport(post, 'report-spam')}>Spam or misleading</button>
-                            <button type="button" onClick={() => handleCommunityPostReport(post, 'report-harassment')}>Harassment or unsafe</button>
-                            <button type="button" onClick={() => handleCommunityPostReport(post, 'report-copyright')}>Copyright concern</button>
-                            <button type="button" onClick={() => handleCommunityPostReport(post, 'remove')}>Hide this post</button>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      className="clearCommunityNotifications"
+                      onClick={() => setDismissedCommunityNotificationIds?.((ids) => [...new Set([...ids, ...communityNotifications.map((item) => item.id)])])}
+                      aria-label="Clear all notifications"
+                      disabled={!communityNotifications.length}
+                    >
+                      <i aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => setCommunityNotificationsOpen(false)} aria-label="Close notifications">×</button>
                   </div>
-                </header>
-
-                <div className="communityPostCopy">
-                  <strong>{post.sign}</strong>
-                  <p>{post.text}</p>
                 </div>
-
-                <div className={`communityPostMedia ${post.mediaType === 'video' ? 'communityVideoPostMedia' : ''}`}>
-                  {post.mediaType !== 'video' && (
-                    <div className="contentUploaderBadge" aria-label={`Uploaded by ${post.name}`}>
-                      <span className={`communityAvatar contentUploaderAvatar avatarTone-${post.avatarTone || 'cyan'}`}>{post.avatarImage ? <img src={post.avatarImage} alt="" /> : post.avatar}</span>
-                      <span>
-                        <strong>{post.name}</strong>
-                        <small>{post.time}</small>
-                      </span>
-                    </div>
+                <div className="communityNotificationList">
+                  {communityNotifications.length ? communityNotifications.map((item) => (
+                    <button type="button" className={`communityNotificationItem ${item.tone}`} key={item.id}>
+                      <span>{item.icon}</span>
+                      <strong>{item.title}</strong>
+                      <small>{item.detail}</small>
+                    </button>
+                  )) : (
+                    <p className="communityNotificationEmpty">No real notifications yet.</p>
                   )}
-                  {post.mediaType === 'video' ? (
-                    <CommunityFeedVideo src={post.mediaUrl} poster={post.thumbnailUrl} label={`${post.name} posted ${post.sign} video`} />
-                  ) : (
-                    <img src={post.mediaUrl} alt={`${post.name} demonstrating the ${post.sign} sign`} loading="lazy" decoding="async" />
-                  )}
-                  {post.mediaType === 'video' && (
-                    <div className="communityMediaMeta">
-                      <span>{post.duration}</span>
-                      <span>{post.confidence} AI confidence</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="postTags">
-                  {post.tags.map((tag) => <span key={tag}>{tag}</span>)}
-                </div>
-
-                <div className="communityLearningTip">
-                  <span>Learning tip</span>
-                  <p>{post.learningTip}</p>
-                  <button type="button" onClick={() => setStatus(`${post.sign} opened in learning mode.`)}>Learn this sign</button>
-                </div>
-
-                <div className="postActions socialPostActions">
-                  <button type="button" className={post.liked ? 'activePostAction' : ''} onClick={() => toggleCommunityPostLike(post.id)} aria-label={post.liked ? 'Liked' : 'Like'} data-label={post.liked ? 'Liked' : 'Like'}>
-                    <CommunityActionIcon type="like" active={post.liked} />
-                    <span className="socialActionText">{post.liked ? 'Liked' : 'Like'}</span>
-                    <strong onClick={(event) => { event.stopPropagation(); showCommunityPostLikes(post.id); }} title="Show live like records">{post.stats.likes.toLocaleString()}</strong>
-                  </button>
-                  <button type="button" onClick={() => openCommunityPostComments(post)} aria-label="Comment" data-label="Comment">
-                    <CommunityActionIcon type="comment" />
-                    <span className="socialActionText">Comment</span>
-                    <strong>{post.stats.comments.toLocaleString()}</strong>
-                  </button>
-                  <button type="button" onClick={() => shareCommunityPost(post.id)} aria-label="Share" data-label="Share">
-                    <CommunityActionIcon type="share" />
-                    <span className="socialActionText">Share</span>
-                    <strong>{post.stats.shares.toLocaleString()}</strong>
-                  </button>
-                </div>
-                {communityLikeDetails.postId === post.id && (
-                  <div className="communityLiveLikes" aria-live="polite">
-                    <span>Live likes</span>
-                    {communityLikeDetails.loading
-                      ? <small>Loading recorded likes…</small>
-                      : communityLikeDetails.likes.length
-                        ? communityLikeDetails.likes.map((like) => <small key={like.userId}><b>{like.name}</b>{like.username ? ` · ${like.username}` : ''}</small>)
-                        : <small>No recorded likes yet.</small>}
-                  </div>
-                )}
-              </article>
-            ))}
-            {!visibleCommunityPosts.length && (
-              <div className="communityEmptyStateCard" role="status">
-                <div className="communityEmptyIcon" aria-hidden="true">✦</div>
-                <strong>Your Signova Community feed is ready</strong>
-                <p>No signs match this filter yet. Publish a sign demonstration, share a reel, or explore Signova Groups.</p>
-                <div className="communityEmptyActions">
-                  <button type="button" className="communityEmptyPrimaryBtn" onClick={() => setActivePanel('communityCreate')}>Create Sign</button>
-                  <button type="button" className="communityEmptySecondaryBtn" onClick={() => setActivePanel('communityGroups')}>Explore Groups</button>
                 </div>
               </div>
             )}
           </div>
-        </main>
 
-        <aside className="communityDiscoveryRail" aria-label="Discover community creators">
-          <section className="createPostCard communityQuickComposer">
-            <div className="communityComposerPipeline" aria-label="Post creation process">
-              <span className={communityComposerMedia ? 'complete' : 'active'}><b>1</b>Select</span>
-              <i />
-              <span className={communityComposerReview.stage === 'ready' ? 'complete' : communityComposerMedia ? 'active' : ''}><b>2</b>Verify</span>
-              <i />
-              <span className={communityDraft.trim() ? 'complete' : ''}><b>3</b>Caption</span>
-              <i />
-              <span><b>4</b>Publish</span>
-            </div>
-            <div className="postIdentity">
-              <span className={`communityAvatar smallAvatar avatarTone-${communityProfile.avatarTone || 'cyan'} avatarMode-${communityProfile.avatarMode || '3d'} avatarMood-${communityProfile.avatarMood || 'calm'} avatarAccessory-${communityProfile.avatarAccessory || 'none'} ${isSignovaProActive ? 'proCommunityAvatar' : ''}`}>
-                {communityProfile.avatarImage ? <img src={communityProfile.avatarImage} alt="" /> : <span className="avatarGlyph" aria-hidden="true"><i /><i /><i /></span>}
-                <em>{communityAvatarInitials}</em>
-                {isSignovaProActive && <b className="communityProMark" aria-label={signovaProBadgeLabel}>PRO</b>}
-              </span>
-              <textarea value={communityDraft} onChange={(event) => setCommunityDraft(event.target.value)} placeholder="Select media to generate a caption, or write your own…" aria-label="Community post caption" maxLength="600" />
-            </div>
-            {communityComposerMedia && (
-              <div className="communityComposerReview">
-                <div className="communityComposerMediaPreview">
-                  {communityComposerMedia.type === 'video'
-                    ? <video src={communityComposerMedia.url} muted controls />
-                    : <img src={communityComposerMedia.url} alt="Selected post preview" />}
-                  <span>{communityComposerMedia.name}</span>
-                </div>
-                <div className="communityComposerChecks">
-                  <strong>{communityComposerReview.stage === 'analyzing' ? 'Checking media…' : 'Verification points'}</strong>
-                  {communityComposerReview.checks.map((check) => <small className={check.pass ? 'pass' : 'review'} key={check.label}>{check.pass ? '✓' : '!'} {check.label}</small>)}
-                  {communityComposerReview.suggestions.map((suggestion) => <p key={suggestion}>{suggestion}</p>)}
-                  {communityComposerReview.stage === 'ready' && (
-                    <label><input type="checkbox" checked={communityComposerReview.confirmed} onChange={(event) => setCommunityComposerReview((review) => ({ ...review, confirmed: event.target.checked }))} /> I reviewed the caption, consent, and media quality.</label>
-                  )}
-                </div>
-              </div>
-            )}
-            {communityUpload.stage !== 'idle' && (
-              <div className={`communityUploadStatus upload-${communityUpload.stage}`} aria-live="polite">
-                <div>
-                  <span>{communityUpload.stage === 'uploading' ? 'Uploading media' : communityUpload.stage === 'uploaded' ? 'Upload complete' : 'Upload paused'}</span>
-                  <strong>{communityUpload.stage === 'uploading' || communityUpload.stage === 'uploaded' ? `${communityUpload.progress}%` : communityUpload.error}</strong>
-                </div>
-                <progress max="100" value={communityUpload.progress} aria-label="Community media upload progress" />
-                {communityUpload.stage === 'uploading' && <button type="button" onClick={cancelCommunityUpload}>Cancel</button>}
-                {(communityUpload.stage === 'failed' || communityUpload.stage === 'cancelled') && <button type="button" onClick={publishCommunityPost}>Retry</button>}
-              </div>
-            )}
-            <div className="createPostActions">
-              <button type="button" className="ghostCommunityButton" onClick={() => setActivePanel('communityCreate')}>Create Sign</button>
-              <label className={communityComposerMedia ? 'ghostCommunityButton activeComposerMediaButton' : 'ghostCommunityButton'}>
-                <input ref={communityComposerFileInputRef} type="file" accept={communityComposerKind === 'reel' ? 'video/*' : 'image/*,video/*'} onChange={addCommunityComposerMedia} />
-                {communityComposerMedia ? communityComposerMedia.name : 'Add media'}
-              </label>
-              <button type="button" className="postButton" onClick={publishCommunityPost} disabled={communityUpload.stage === 'uploading' || !communityDraft.trim() || (communityComposerMedia && !communityComposerReview.confirmed)}>Publish</button>
-            </div>
-          </section>
-          <section className="communityPanel communityDiscoverCard">
-            <div className="communityPanelHeader"><strong>Discover creators</strong></div>
-            {topContributors.slice(0, 4).map((user) => (
-              <div className="communityCreatorSuggestion" key={user.name}>
-                <span className="miniAvatar">{user.avatar}</span>
-                <div><strong>{user.name}</strong><small>{user.signsCreated} signs · {user.label}</small></div>
-                <button type="button">Follow</button>
-              </div>
-            ))}
-          </section>
-          <section className="communityPanel communityDiscoverCard">
-            <div className="communityPanelHeader"><strong>Trending signs</strong></div>
-            <div className="communityTrendChips">
-              {(trendingSigns.length ? trendingSigns.slice(0, 6).map((sign) => sign.title) : ['Need Help', 'Thank You', 'Nice to meet you']).map((sign) => (
-                <button type="button" key={sign}>#{sign.replace(/\s+/g, '')}</button>
+          {/* Community Public Profile Avatar (opens category-wise posts page) */}
+          <div className="communityAvatarWrap">
+            <button
+              type="button"
+              className={`communityAvatarBtn ${isSignovaProActive ? 'isProAvatar' : ''}`}
+              aria-label="Open public creator profile"
+              title="Open Community Public Profile"
+              onClick={() => {
+                setCommunityNotificationsOpen?.(false);
+                setCommunityAvatarOpen?.(false);
+                setActivePanel('publicProfile');
+              }}
+            >
+              {communityProfile?.avatarImage
+                ? <img src={communityProfile.avatarImage} alt="" />
+                : <span>{communityAvatarInitials}</span>}
+              {isSignovaProActive && <b className="communityProMark" aria-label={signovaProBadgeLabel}>PRO</b>}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Filter Pills */}
+      <nav ref={communityFeedTabsRef} className="communityFeedTabs" aria-label="Community feed filters">
+        {FILTER_META.map(({ id, icon }) => (
+          <button
+            type="button"
+            className={communityFeedFilter === id ? 'activeFeedTab' : ''}
+            key={id}
+            onClick={() => {
+              setExpandedSection(null);
+              setCommunityFeedFilter(id);
+            }}
+          >
+            <span className="communityFilterIcon" aria-hidden="true">{icon}</span>
+            <span>{id}</span>
+          </button>
+        ))}
+      </nav>
+
+      {/* Full-Page See All Expanded View */}
+      {expandedSection ? (
+        <section className="communityExpandedPage" aria-label="Expanded community section">
+          <div className="communityExpandedHeader">
+            <button type="button" className="communityBackBtn" onClick={() => setExpandedSection(null)}>
+              ← Back to Community
+            </button>
+            <strong>
+              {expandedSection === 'popular' && 'Popular in Community'}
+              {expandedSection === 'actions' && 'Quick Actions & Create'}
+              {expandedSection === 'creators' && 'Discover Creators'}
+              {expandedSection === 'topics' && 'Trending Topics'}
+            </strong>
+          </div>
+
+          {expandedSection === 'popular' && (
+            <div className="communityExpandedGrid">
+              {popularCards.map((card) => (
+                <article className="communityMediaCard" key={card.id}>
+                  <div className={`communityMediaThumb tone-${card.tone}`}>
+                    {card.mediaUrl ? (
+                      card.mediaType === 'video'
+                        ? <CommunityFeedVideo src={card.mediaUrl} label={card.title} />
+                        : <img src={card.mediaUrl} alt={card.title} loading="lazy" />
+                    ) : (
+                      <span className="communityThumbEmoji" aria-hidden="true">{card.emoji}</span>
+                    )}
+                    <span className="communityDurationBadge">{card.duration}</span>
+                  </div>
+                  <div className="communityMediaBody">
+                    <strong>{card.title}</strong>
+                    <div className="communityMediaFooter">
+                      <span>♡ {card.likes}</span>
+                      <button type="button" onClick={() => toggleBookmark(card.id)} aria-label="Bookmark">
+                        {bookmarkedIds[card.id] ? '🔖' : '🏷'}
+                      </button>
+                    </div>
+                  </div>
+                </article>
               ))}
             </div>
-          </section>
-          <section className="communityCreateCta" aria-label="Create community content">
-            <span>Create content</span>
-            <small>Publish a verified sign or a short vertical reel.</small>
-            <div>
-              <button type="button" onClick={() => setActivePanel('communityCreate')}>Create sign</button>
-              <button type="button" onClick={() => {
-                setCommunityComposerKind('reel');
-                setCommunityComposerMedia(null);
-                setCommunityComposerReview({ stage: 'idle', checks: [], suggestions: [], confirmed: false });
-                communityComposerFileInputRef.current?.click();
-              }}>Create reel</button>
+          )}
+
+          {expandedSection === 'actions' && (
+            <div className="communityExpandedActionsGrid">
+              {[
+                ['🎬', 'Create Reel', 'Record or upload a short vertical sign reel.', () => openQuickComposer('reel')],
+                ['📤', 'Upload Media', 'Share sign videos or reference photos.', () => openQuickComposer('media')],
+                ['✏️', 'Write Post', 'Share a sign tip, question, or announcement.', () => openQuickComposer('post')],
+                ['👥', 'Join Community', 'Explore Signova Groups & discussions.', () => setActivePanel('communityGroups')],
+                ['✦', 'Create Verified Sign', 'Open the 4-step Sign Studio.', () => setActivePanel('communityCreate')],
+              ].map(([icon, title, desc, onClick]) => (
+                <button type="button" className="communityExpandedActionTile" onClick={onClick} key={title}>
+                  <span>{icon}</span>
+                  <strong>{title}</strong>
+                  <small>{desc}</small>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {expandedSection === 'creators' && (
+            <div className="communityExpandedCreatorsGrid">
+              {creatorsList.map((creator) => {
+                const isFollowing = Boolean(followedCreators[creator.name]);
+                return (
+                  <div className="communityExpandedCreatorCard" key={creator.name}>
+                    <span className="communityCreatorCircle">{creator.avatar || creator.name?.charAt(0)}</span>
+                    <div>
+                      <strong>{creator.name}</strong>
+                      <small>{creator.followers || `${creator.signsCreated || 0} signs`} · {creator.label || 'Signer'}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className={isFollowing ? 'isFollowingBtn' : 'followPillBtn'}
+                      onClick={() => toggleFollowCreator(creator.name)}
+                    >
+                      {isFollowing ? 'Following' : 'Follow'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {expandedSection === 'topics' && (
+            <div className="communityExpandedTopicsGrid">
+              {topicsList.map((topic) => (
+                <button
+                  type="button"
+                  className="communityTopicPillLarge"
+                  key={topic}
+                  onClick={() => {
+                    setSearchQuery(topic.replace('#', ''));
+                    setExpandedSection(null);
+                  }}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <div className="communitySocialLayout">
+          {/* Left Main Feed & Carousels */}
+          <main className="communityFeed communitySocialFeed" aria-label="Community sign feed">
+            {/* Hero Welcome Card */}
+            {!filteredPosts.length && (
+              <section className="communityHeroCard">
+                <div className="communityHeroVisual" aria-hidden="true">
+                  <img src="/signova-auth-avatar-learning.png" alt="" />
+                </div>
+                <div className="communityHeroCopy">
+                  <span className="communityHeroBadge">👥 Join the Community</span>
+                  <h2>Your Signova Community feed is ready!</h2>
+                  <p>No posts yet. Follow creators, explore content, or create your own.</p>
+                  <div className="communityHeroBtns">
+                    <button
+                      type="button"
+                      className="communityHeroPrimary"
+                      onClick={() => popularSectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                    >
+                      Explore Content →
+                    </button>
+                    <button
+                      type="button"
+                      className="communityHeroSecondary"
+                      onClick={() => openQuickComposer('post')}
+                    >
+                      Create Post
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Live Community Posts */}
+            {filteredPosts.length > 0 && (
+              <div className="communityPostStream" aria-label="Scrollable community posts">
+                {filteredPosts.map((post) => (
+                  <article className={`feedPostCard communitySocialPost ${post.mediaType === 'video' ? 'communityVideoPost' : ''}`} key={post.id}>
+                    <header className="socialPostHeader">
+                      <span className={`communityAvatar socialCreatorAvatar avatarTone-${post.avatarTone || 'cyan'}`}>
+                        {post.avatarImage ? <img src={post.avatarImage} alt="" /> : post.avatar}
+                      </span>
+                      <div>
+                        <strong>
+                          {post.name}
+                          <span className="verifiedCreatorMark" aria-label="Verified creator">✓</span>
+                          {(post.isPremium || (isSignovaProActive && post.username === communityProfile?.username)) && (
+                            <span className="socialProCreatorMark" aria-label={signovaProBadgeLabel || 'Signova Pro member'}>PRO</span>
+                          )}
+                        </strong>
+                        <small>{post.username || '@signova.creator'} · {post.level} · {post.time}</small>
+                      </div>
+                      <button
+                        type="button"
+                        className={post.following ? 'followCreatorButton followingCreatorButton' : 'followCreatorButton'}
+                        onClick={() => toggleCommunityCreatorFollow?.(post.id)}
+                      >
+                        {post.following ? 'Following' : 'Follow'}
+                      </button>
+                      <div className="communityPostMenuWrap">
+                        <button
+                          type="button"
+                          className="postMoreButton"
+                          aria-label="More post options"
+                          aria-expanded={communityPostMenu?.postId === post.id}
+                          onClick={() => setCommunityPostMenu?.((menu) => (menu.postId === post.id ? { postId: '', reportOpen: false } : { postId: post.id, reportOpen: false }))}
+                        >
+                          •••
+                        </button>
+                        {communityPostMenu?.postId === post.id && (
+                          <div className="communityPostOptionsMenu" role="menu">
+                            <button type="button" role="menuitem" onClick={() => downloadCommunityPost?.(post)}>Download</button>
+                            {post.authorUid === authenticatedFirebaseUser?.uid && (
+                              <button type="button" role="menuitem" className="dangerPostOption" onClick={() => deleteCommunityPost?.(post)}>Delete post</button>
+                            )}
+                            <button type="button" role="menuitem" onClick={() => handleCommunityPostReport?.(post, 'remove')}>Hide this post</button>
+                          </div>
+                        )}
+                      </div>
+                    </header>
+
+                    <div className="communityPostCopy">
+                      <strong>{post.sign}</strong>
+                      <p>{post.text}</p>
+                    </div>
+
+                    {post.mediaUrl && (
+                      <div className={`communityPostMedia ${post.mediaType === 'video' ? 'communityVideoPostMedia' : ''}`}>
+                        {post.mediaType === 'video' ? (
+                          <CommunityFeedVideo src={post.mediaUrl} poster={post.thumbnailUrl} label={`${post.name} posted ${post.sign} video`} />
+                        ) : (
+                          <img src={post.mediaUrl} alt={`${post.name} demonstrating ${post.sign}`} loading="lazy" decoding="async" />
+                        )}
+                      </div>
+                    )}
+
+                    <div className="postActions socialPostActions">
+                      <button type="button" className={post.liked ? 'activePostAction' : ''} onClick={() => toggleCommunityPostLike?.(post.id)}>
+                        <CommunityActionIcon type="like" active={post.liked} />
+                        <span className="socialActionText">{post.liked ? 'Liked' : 'Like'}</span>
+                        <strong onClick={(e) => { e.stopPropagation(); showCommunityPostLikes?.(post.id); }}>{post.stats?.likes?.toLocaleString() || 0}</strong>
+                      </button>
+                      <button type="button" onClick={() => openCommunityPostComments?.(post)}>
+                        <CommunityActionIcon type="comment" />
+                        <span className="socialActionText">Comment</span>
+                        <strong>{post.stats?.comments?.toLocaleString() || 0}</strong>
+                      </button>
+                      <button type="button" onClick={() => shareCommunityPost?.(post.id)}>
+                        <CommunityActionIcon type="share" />
+                        <span className="socialActionText">Share</span>
+                        <strong>{post.stats?.shares?.toLocaleString() || 0}</strong>
+                      </button>
+                    </div>
+                    {communityLikeDetails?.postId === post.id && (
+                      <div className="communityLiveLikes" aria-live="polite">
+                        <span>Live likes</span>
+                        {communityLikeDetails.loading
+                          ? <small>Loading recorded likes…</small>
+                          : communityLikeDetails.likes?.length
+                            ? communityLikeDetails.likes.map((like) => <small key={like.userId}><b>{like.name}</b></small>)
+                            : <small>No recorded likes yet.</small>}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {/* Apple Music-Style Horizontal Swipeable Row: Popular in Community */}
+            <section ref={popularSectionRef} className="communityCarouselSection" aria-label="Popular in Community">
+              <div className="communitySectionRowHead">
+                <div className="communitySectionTitleLeft">
+                  <span className="communitySectionIconPurple" aria-hidden="true">▶</span>
+                  <strong>Popular in Community</strong>
+                </div>
+                <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('popular')}>
+                  See All →
+                </button>
+              </div>
+
+              <div className="communityCarouselWrap">
+                <button
+                  type="button"
+                  className="communityCarouselArrow left"
+                  onClick={() => scrollCarousel(popularTrackRef, -1)}
+                  aria-label="Scroll left"
+                >
+                  ‹
+                </button>
+                <div ref={popularTrackRef} className="communityHorizontalTrack">
+                  {popularCards.map((card) => (
+                    <article className="communityMediaCard" key={card.id}>
+                      <div className={`communityMediaThumb tone-${card.tone}`}>
+                        {card.mediaUrl ? (
+                          card.mediaType === 'video'
+                            ? <CommunityFeedVideo src={card.mediaUrl} label={card.title} />
+                            : <img src={card.mediaUrl} alt={card.title} loading="lazy" />
+                        ) : (
+                          <span className="communityThumbEmoji" aria-hidden="true">{card.emoji}</span>
+                        )}
+                        <span className="communityDurationBadge">{card.duration}</span>
+                      </div>
+                      <div className="communityMediaBody">
+                        <strong>{card.title}</strong>
+                        <div className="communityMediaFooter">
+                          <span>♡ {card.likes}</span>
+                          <button type="button" onClick={() => toggleBookmark(card.id)} aria-label="Bookmark">
+                            {bookmarkedIds[card.id] ? '🔖' : '🏷'}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="communityCarouselArrow right"
+                  onClick={() => scrollCarousel(popularTrackRef, 1)}
+                  aria-label="Scroll right"
+                >
+                  ›
+                </button>
+              </div>
+            </section>
+          </main>
+
+          {/* Right Discovery Sidebar */}
+          <aside className="communityDiscoveryRail" aria-label="Community quick actions and discovery">
+            {/* Quick Actions Card */}
+            <section className="communitySideCard">
+              <div className="communitySideHead">
+                <div className="communitySideTitleGroup">
+                  <span className="communitySideTitleIcon" aria-hidden="true">⚡</span>
+                  <strong>Quick Actions</strong>
+                </div>
+                <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('actions')}>
+                  See All →
+                </button>
+              </div>
+              <div className="communityQuickActionsGrid">
+                <button type="button" className="communityQuickTile" onClick={() => openQuickComposer('reel')}>
+                  <span className="communityQuickCircleIcon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                  </span>
+                  <small>Create Reel</small>
+                </button>
+                <button type="button" className="communityQuickTile" onClick={() => openQuickComposer('media')}>
+                  <span className="communityQuickCircleIcon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                  </span>
+                  <small>Upload Media</small>
+                </button>
+                <button type="button" className="communityQuickTile" onClick={() => openQuickComposer('post')}>
+                  <span className="communityQuickCircleIcon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                  </span>
+                  <small>Write Post</small>
+                </button>
+                <button type="button" className="communityQuickTile" onClick={() => setActivePanel('communityGroups')}>
+                  <span className="communityQuickCircleIcon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </span>
+                  <small>Join Community</small>
+                </button>
+              </div>
+            </section>
+
+            {/* Discover Creators Carousel Card */}
+            <section className="communitySideCard">
+              <div className="communitySideHead">
+                <strong>👥 Discover Creators</strong>
+                <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('creators')}>
+                  See All →
+                </button>
+              </div>
+
+              <div className="communitySideCarouselWrap">
+                <button
+                  type="button"
+                  className="communitySideArrow"
+                  onClick={() => {
+                    scrollCarousel(creatorsTrackRef, -1);
+                    setCreatorPageIndex((idx) => Math.max(0, idx - 1));
+                  }}
+                  aria-label="Previous creator"
+                >
+                  ‹
+                </button>
+                <div ref={creatorsTrackRef} className="communityCreatorsTrack">
+                  {creatorsList.map((creator) => {
+                    const isFollowing = Boolean(followedCreators[creator.name]);
+                    return (
+                      <div className="communityCreatorSlide" key={creator.name}>
+                        <span className="communityCreatorCircle">{creator.avatar || creator.name?.charAt(0)}</span>
+                        <div className="communityCreatorMeta">
+                          <strong>{creator.name}</strong>
+                          <small>{creator.followers || `${creator.signsCreated || 0} signs`} · {creator.label || 'Signer'}</small>
+                        </div>
+                        <button
+                          type="button"
+                          className={isFollowing ? 'isFollowingBtn' : 'followPillBtn'}
+                          onClick={() => toggleFollowCreator(creator.name)}
+                        >
+                          {isFollowing ? 'Following' : 'Follow'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="communitySideArrow"
+                  onClick={() => {
+                    scrollCarousel(creatorsTrackRef, 1);
+                    setCreatorPageIndex((idx) => Math.min(Math.max(0, creatorsList.length - 1), idx + 1));
+                  }}
+                  aria-label="Next creator"
+                >
+                  ›
+                </button>
+              </div>
+
+              <div className="communityCarouselDots" aria-hidden="true">
+                {(creatorsList.length > 1 ? creatorsList.slice(0, 4) : [0, 1, 2]).map((item, idx) => (
+                  <i key={item?.name || idx} className={idx === creatorPageIndex ? 'activeDot' : ''} />
+                ))}
+              </div>
+            </section>
+
+            {/* Trending Topics Horizontal Swipe Card */}
+            <section className="communitySideCard">
+              <div className="communitySideHead">
+                <strong>🔥 Trending Topics</strong>
+                <button type="button" className="communitySeeAllLink" onClick={() => setExpandedSection('topics')}>
+                  See All →
+                </button>
+              </div>
+
+              <div className="communitySideCarouselWrap">
+                <button
+                  type="button"
+                  className="communitySideArrow"
+                  onClick={() => scrollCarousel(topicsTrackRef, -1)}
+                  aria-label="Scroll topics left"
+                >
+                  ‹
+                </button>
+                <div ref={topicsTrackRef} className="communityTopicsTrack">
+                  {topicsList.map((topic) => (
+                    <button
+                      type="button"
+                      className="communityTopicChip"
+                      key={topic}
+                      onClick={() => setSearchQuery(topic.replace('#', ''))}
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="communitySideArrow"
+                  onClick={() => scrollCarousel(topicsTrackRef, 1)}
+                  aria-label="Scroll topics right"
+                >
+                  ›
+                </button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      )}
+
+      {/* Clean Post / Upload Modal triggered by + Create, Write Post, or Create Post */}
+      {composerOpen && (
+        <div
+          className="communityComposerOverlay"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setComposerOpen(false);
+          }}
+        >
+          <section className="communityComposerModal" role="dialog" aria-modal="true" aria-label="Create community post">
+            <header className="communityComposerModalHead">
+              <strong>Create Community Post</strong>
+              <button type="button" onClick={() => setComposerOpen(false)} aria-label="Close composer">×</button>
+            </header>
+
+            <textarea
+              value={communityDraft}
+              onChange={(event) => setCommunityDraft?.(event.target.value)}
+              placeholder="Write a caption or sign note..."
+              rows={4}
+              maxLength={600}
+            />
+
+            {communityComposerMedia && (
+              <div className="communityComposerPreviewRow">
+                <span>📎 {communityComposerMedia.name}</span>
+                <button type="button" onClick={() => setCommunityComposerMedia?.(null)}>Remove</button>
+              </div>
+            )}
+
+            {communityComposerMedia && communityComposerReview?.stage === 'ready' && (
+              <label className="communityComposerCheck">
+                <input
+                  type="checkbox"
+                  checked={Boolean(communityComposerReview.confirmed)}
+                  onChange={(event) => setCommunityComposerReview?.((review) => ({ ...review, confirmed: event.target.checked }))}
+                />
+                <span>I reviewed the caption, consent, and media quality.</span>
+              </label>
+            )}
+
+            {communityUpload?.stage && communityUpload.stage !== 'idle' && (
+              <div className="communityUploadBar">
+                <span>{communityUpload.stage === 'uploading' ? `Uploading ${communityUpload.progress}%` : communityUpload.stage}</span>
+                {communityUpload.stage === 'uploading' && (
+                  <button type="button" onClick={cancelCommunityUpload}>Cancel</button>
+                )}
+              </div>
+            )}
+
+            <div className="communityComposerModalFoot">
+              <div className="communityComposerModalLeft">
+                <button type="button" onClick={() => communityComposerFileInputRef?.current?.click()}>
+                  Add Media
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setComposerOpen(false);
+                    setActivePanel('communityCreate');
+                  }}
+                >
+                  Open Sign Studio
+                </button>
+              </div>
+              <button
+                type="button"
+                className="communityHeroPrimary"
+                disabled={communityUpload?.stage === 'uploading' || !communityDraft.trim() || (communityComposerMedia && !communityComposerReview?.confirmed)}
+                onClick={() => {
+                  publishCommunityPost?.();
+                  setComposerOpen(false);
+                }}
+              >
+                Publish →
+              </button>
             </div>
           </section>
-        </aside>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

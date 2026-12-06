@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
+import {
+  getLibraryAnalytics,
+  recordBookPageView,
+  recordPracticeSeconds,
+  useLearningAnalytics,
+} from '../features/progress/learningAnalyticsStore';
+import { rankAndFilterItems, useDebouncedValue } from '../features/search/smartSearch';
 
 const BOOK_CATEGORIES = [
   { id: 'all', label: 'All Books' },
@@ -34,6 +41,26 @@ export default function LibraryView({
 }) {
   const [selectedBookFilter, setSelectedBookFilter] = useState('all');
   const searchInputRef = useRef(null);
+  const analytics = useLearningAnalytics();
+  const debouncedSearch = useDebouncedValue(signSearch, 150);
+
+  useEffect(() => {
+    if (!openLibraryBookId) return;
+    const openedBook = (libraryBooks || []).find((b) => b.id === openLibraryBookId);
+    if (!openedBook) return;
+    const total = Math.max(1, openedBook.pages?.length || 1);
+    const pageIdx = Math.min(total - 1, Math.max(0, Number(libraryReaderPage || 0)));
+    const signLabel = openedBook.pages?.[pageIdx]?.sign || '';
+    recordBookPageView(openLibraryBookId, pageIdx, total, signLabel);
+  }, [libraryBooks, libraryReaderPage, openLibraryBookId]);
+
+  useEffect(() => {
+    if (activePanel !== 'library' || !openLibraryBookId) return undefined;
+    const timer = window.setInterval(() => {
+      recordPracticeSeconds(5);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [activePanel, openLibraryBookId]);
 
   useEffect(() => {
     if (activePanel !== 'library') return undefined;
@@ -49,33 +76,34 @@ export default function LibraryView({
 
   if (activePanel !== 'library') return null;
 
-  const query = String(signSearch || '').trim().toLowerCase();
-  const visibleBooks = (libraryBooks || []).filter((book) => {
-    const matchesTab = selectedBookFilter === 'all' || book.id === selectedBookFilter;
-    if (!matchesTab) return false;
-    if (!query) return true;
-    return (
-      String(book.coverTitle || '').toLowerCase().includes(query)
-      || String(book.subtitle || '').toLowerCase().includes(query)
-      || String(book.eyebrow || '').toLowerCase().includes(query)
-      || book.pages?.some((p) => String(p.sign || '').toLowerCase().includes(query))
-    );
-  });
-
-  const activeBookForContinue = (libraryBooks || []).find((b) => b.id === (openLibraryBookId || 'letters')) || libraryBooks?.[0];
-  const totalPages = Math.max(1, activeBookForContinue?.pages?.length || 1);
-  const currentLessonNumber = Math.min(totalPages, Math.max(1, (libraryReaderPage || 0) + 1));
-  const continuePercent = openLibraryBookId
-    ? Math.min(100, Math.max(12, Math.round((currentLessonNumber / totalPages) * 100)))
-    : 40;
-  const booksReadCount = openLibraryBookId ? 1 : 1;
-  const overallProgressPercent = openLibraryBookId ? Math.max(28, continuePercent) : 28;
+  const query = String(debouncedSearch || '').trim().toLowerCase();
+  const categoryBooks = (libraryBooks || []).filter((book) => (
+    selectedBookFilter === 'all' || book.id === selectedBookFilter
+  ));
+  const visibleBooks = rankAndFilterItems(
+    categoryBooks,
+    query,
+    (book) => [
+      book.coverTitle,
+      book.subtitle,
+      book.eyebrow,
+      ...(book.pages || []).map((p) => p.sign),
+    ],
+  );
 
   const bookCoverMeta = (book) => {
     if (book.id === 'letters') return { badge: 'A-Z', tag: 'Alphabet', themeClass: 'bookThemePurple', hand: '✊' };
     if (book.id === 'words') return { badge: '1-100', tag: 'Words', themeClass: 'bookThemeBlue', hand: '✌️' };
     return { badge: '💬', tag: 'Sentences', themeClass: 'bookThemeTeal', hand: '🤟' };
   };
+
+  const libAnalytics = getLibraryAnalytics(libraryBooks, analytics);
+  const activeBookForContinue = libAnalytics.activeBook || libraryBooks?.[0];
+  const currentLessonNumber = libAnalytics.hasStarted ? libAnalytics.currentLessonNumber : 1;
+  const continuePercent = libAnalytics.continuePercent;
+  const booksReadCount = libAnalytics.booksCompletedCount;
+  const overallProgressPercent = libAnalytics.overallPercent;
+  const continueMeta = activeBookForContinue ? bookCoverMeta(activeBookForContinue) : { badge: 'A-Z', themeClass: 'bookThemePurple', hand: '✊' };
 
   return (
     <>
@@ -242,15 +270,17 @@ export default function LibraryView({
                 </div>
 
                 <div className="libraryContinueCard">
-                  <div className="bookThumb3D bookThumbMini bookThemePurple" aria-hidden="true">
+                  <div className={`bookThumb3D bookThumbMini ${continueMeta.themeClass}`} aria-hidden="true">
                     <span className="bookThumbSpine" />
-                    <strong className="bookThumbLabel">A-Z</strong>
-                    <span className="bookThumbHand">✊</span>
+                    <strong className="bookThumbLabel">{continueMeta.badge}</strong>
+                    <span className="bookThumbHand">{continueMeta.hand}</span>
                   </div>
                   <div className="libraryContinueBody">
                     <strong>{activeBookForContinue.coverTitle}</strong>
                     <small>
-                      Lesson {currentLessonNumber} · {activeBookForContinue.pages?.[currentLessonNumber - 1]?.sign || 'Hand Alphabets'}
+                      {libAnalytics.hasStarted
+                        ? `Lesson ${currentLessonNumber} · ${activeBookForContinue.pages?.[currentLessonNumber - 1]?.sign || libAnalytics.currentLessonSign || 'In progress'}`
+                        : `Not started · ${activeBookForContinue.pages?.length || 0} lessons ready`}
                     </small>
                     <div className="libraryContinueProgressRow">
                       <div className="libraryContinueTrack">
@@ -267,7 +297,7 @@ export default function LibraryView({
                       setLibraryBookView('reader');
                     }}
                   >
-                    Continue Reading →
+                    {libAnalytics.hasStarted ? 'Continue Reading →' : 'Start Reading →'}
                   </button>
                 </div>
               </section>

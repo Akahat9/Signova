@@ -2,6 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Signova3DAvatar from './Signova3DAvatar';
 import Signova2DAvatar from './Signova2DAvatar';
 import { resolveSignQueue, SIGN_LANGUAGES, SIGN_TYPES } from './signLearningData';
+import {
+  getLearnTodayAnalytics,
+  recordPracticeSeconds,
+  recordQuizAttempt,
+  recordSignPractised,
+  useLearningAnalytics,
+} from './features/progress/learningAnalyticsStore';
 
 const SPEEDS = [
   { label: '0.5x', value: 0.55 },
@@ -40,6 +47,8 @@ export default function LearnStudio({
   onSpeak,
   videoRef,
   canvasRef,
+  appProgressStats,
+  dailyGoal,
 }) {
   const savedSettings = useMemo(loadLearnSettings, []);
   const [language, setLanguage] = useState(() => savedSettings.language || 'ASL');
@@ -65,7 +74,7 @@ export default function LearnStudio({
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizAnswer, setQuizAnswer] = useState('');
   const [autoVoice, setAutoVoice] = useState(() => savedSettings.autoVoice !== false);
-  const [practisedCount, setPractisedCount] = useState(3);
+  const analytics = useLearningAnalytics();
   const spokenDetectionRef = useRef('');
   const autoVoiceTimerRef = useRef(null);
   const onSpeakRef = useRef(onSpeak);
@@ -81,7 +90,22 @@ export default function LearnStudio({
     : activeSign;
   const poses = presentedSign?.poses || [];
   const progress = poses.length ? ((poseIndex + 1) / poses.length) * 100 : 0;
-  const dailyPercent = Math.min(100, Math.max(20, Math.round((practisedCount / 5) * 100)));
+  const learnToday = getLearnTodayAnalytics(analytics, appProgressStats, dailyGoal);
+  const dailyPercent = learnToday.dailyPercent;
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const timer = window.setInterval(() => {
+      recordPracticeSeconds(5);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  useEffect(() => {
+    if (mode === 'camera' && cameraEnabled && liveSign?.phrase) {
+      recordSignPractised(liveSign.phrase);
+    }
+  }, [cameraEnabled, liveSign?.phrase, mode]);
 
   useEffect(() => {
     if (paused || poses.length < 2) return undefined;
@@ -152,7 +176,7 @@ export default function LearnStudio({
     setPoseIndex(0);
     setPaused(false);
     setQuizAnswer('');
-    setPractisedCount((count) => Math.min(20, count + 1));
+    recordSignPractised(prompt.trim());
     setSignType(nextQueue.length > 1 ? 'Sentence' : nextQueue[0]?.type || 'Word');
   }
 
@@ -456,7 +480,10 @@ export default function LearnStudio({
                     <button
                       type="button"
                       className={quizAnswer === answer ? 'selected' : ''}
-                      onClick={() => setQuizAnswer(answer)}
+                      onClick={() => {
+                        setQuizAnswer(answer);
+                        recordQuizAttempt(answer === activeSign?.meaning);
+                      }}
                       key={answer}
                     >
                       {answer}
@@ -528,13 +555,13 @@ export default function LearnStudio({
             <div className="snvTodayStats">
               <div>
                 <span aria-hidden="true">🕒</span>
-                <strong>8 min</strong>
+                <strong>{learnToday.minutesPracticed} min</strong>
                 <small>practiced</small>
               </div>
               <i className="snvTodayDivider" aria-hidden="true" />
               <div>
                 <span aria-hidden="true">📖</span>
-                <strong>{practisedCount} signs</strong>
+                <strong>{learnToday.totalSignsLearned} {learnToday.totalSignsLearned === 1 ? 'sign' : 'signs'}</strong>
                 <small>learned</small>
               </div>
             </div>
