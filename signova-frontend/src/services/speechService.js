@@ -3,6 +3,10 @@ const MAX_SPEECH_TEXT_LENGTH = 2000;
 const SPEECH_LOCALES = Object.freeze({
   English: 'en-IN',
   Hindi: 'hi-IN',
+  Marathi: 'mr-IN',
+  Bengali: 'bn-IN',
+  Tamil: 'ta-IN',
+  Telugu: 'te-IN',
   Hinglish: 'hi-IN',
   'ISL Gloss': 'en-IN',
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Signova3DAvatar from './Signova3DAvatar';
 import Signova2DAvatar from './Signova2DAvatar';
 import { resolveSignQueue, SIGN_LANGUAGES, SIGN_TYPES } from './signLearningData';
+import { TIER1_SPOKEN_LANGUAGES, translateSignText } from './features/learning/nativeLanguages';
 import {
   getLearnTodayAnalytics,
   recordPracticeSeconds,
@@ -51,7 +52,8 @@ export default function LearnStudio({
   dailyGoal,
 }) {
   const savedSettings = useMemo(loadLearnSettings, []);
-  const [language, setLanguage] = useState(() => savedSettings.language || 'ASL');
+  const [language, setLanguage] = useState(() => savedSettings.language || 'ISL');
+  const [spokenLanguage, setSpokenLanguage] = useState(() => savedSettings.spokenLanguage || 'English');
   const [signType, setSignType] = useState(() => savedSettings.signType || 'Word');
   const [coach, setCoach] = useState(() => savedSettings.coach || 'female');
   const [avatarStyle, setAvatarStyle] = useState(() => savedSettings.avatarStyle || '3d');
@@ -127,6 +129,7 @@ export default function LearnStudio({
     try {
       window.localStorage.setItem(LEARN_SETTINGS_STORAGE_KEY, JSON.stringify({
         language,
+        spokenLanguage,
         signType,
         coach,
         avatarStyle,
@@ -141,7 +144,7 @@ export default function LearnStudio({
     } catch {
       // Learning remains usable when browser storage is unavailable.
     }
-  }, [autoVoice, avatarStyle, coach, language, mode, practiceMode, prompt, signType, speed, targetFps, view]);
+  }, [autoVoice, avatarStyle, coach, language, mode, practiceMode, prompt, signType, speed, spokenLanguage, targetFps, view]);
 
   useEffect(() => {
     window.clearTimeout(autoVoiceTimerRef.current);
@@ -232,9 +235,21 @@ export default function LearnStudio({
             <label className="snvLearnSelectPill">
               <span className="snvSelectIcon" aria-hidden="true">🌐</span>
               <span>
-                <small>Language</small>
+                <small>Sign</small>
                 <select value={language} onChange={(event) => setLanguage(event.target.value)} aria-label="Sign language">
                   {SIGN_LANGUAGES.map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </span>
+            </label>
+
+            <label className="snvLearnSelectPill">
+              <span className="snvSelectIcon" aria-hidden="true">🗣️</span>
+              <span>
+                <small>Voice</small>
+                <select value={spokenLanguage} onChange={(event) => setSpokenLanguage(event.target.value)} aria-label="Caption and voice language">
+                  {TIER1_SPOKEN_LANGUAGES.map((item) => (
+                    <option value={item.id} key={item.id}>{item.nativeLabel}</option>
+                  ))}
                 </select>
               </span>
             </label>
@@ -406,10 +421,35 @@ export default function LearnStudio({
 
                 <div className="snvWordSpotlight">
                   <span className="snvSpotlightIcon" aria-hidden="true">👋</span>
-                  <div>
-                    <strong>{activeSign?.label || 'Hello'}</strong>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong>
+                      {activeSign?.label || 'Hello'}
+                      {spokenLanguage !== 'English' && (
+                        <span style={{ marginLeft: '8px', fontSize: '0.82rem', fontWeight: 700, color: '#2563eb' }}>
+                          · {translateSignText(activeSign?.label || 'Hello', spokenLanguage)}
+                        </span>
+                      )}
+                    </strong>
                     <p>{activeSign?.meaning || 'A common greeting used to start a conversation.'}</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => onSpeakRef.current?.(translateSignText(activeSign?.label || 'Hello', spokenLanguage), spokenLanguage)}
+                    aria-label="Speak sign translation"
+                    title={`Listen in ${spokenLanguage}`}
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(37,99,235,0.2)',
+                      background: '#ffffff',
+                      color: '#2563eb',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    🔊
+                  </button>
                 </div>
               </>
             ) : (
