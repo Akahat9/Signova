@@ -416,7 +416,8 @@ service cloud.firestore {
       }
 
       function validCallStatusTransition() {
-        return (resource.data.status == 'ringing'
+        return (request.resource.data.status == resource.data.status)
+          || (resource.data.status == 'ringing'
             && request.resource.data.status in ['connecting', 'rejected', 'ended', 'failed'])
           || (resource.data.status == 'connecting'
             && request.resource.data.status in ['connected', 'rejected', 'ended', 'failed'])
@@ -461,6 +462,10 @@ service cloud.firestore {
             && request.auth.uid == resource.data.callerUid
             && resource.data.status == 'ringing'
             && request.resource.data.status == 'connecting')
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'updatedAt'])
+            && resource.data.status in ['connecting', 'connected', 'reconnecting'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'updatedAt'])
+            && resource.data.status in ['connecting', 'connected', 'reconnecting'])
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status', 'updatedAt'])
             && request.auth.uid == resource.data.calleeUid
             && resource.data.status == 'connecting'

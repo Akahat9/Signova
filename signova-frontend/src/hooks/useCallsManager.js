@@ -480,7 +480,7 @@ export default function useCallsManager({
                 try {
                   const restartOffer = await activePeer.createOffer({ iceRestart: true });
                   await activePeer.setLocalDescription(restartOffer);
-                  await publishCallOffer(firestoreDb, roomId, restartOffer);
+                  await publishCallOffer(firestoreDb, roomId, restartOffer, { status: null });
                 } catch {
                   setCallStatus('Reconnect negotiation failed');
                 }
@@ -616,15 +616,33 @@ export default function useCallsManager({
     activeCallRemoteUidRef.current = calleeUid;
     let localPeer = null;
     let pendingAnswerSdp = '';
-    callSignalingUnsubscribersRef.current.push(watchCallRoom(firestoreDb, roomId, (room) => {
+    callSignalingUnsubscribersRef.current.push(watchCallRoom(firestoreDb, roomId, async (room) => {
       if (!room) return;
+      if (isTerminalCallStatus(room.status)) {
+        handleRemoteTerminalCall(room.status);
+        return;
+      }
       if (localPeer && room.answer && room.answer.sdp !== localPeer.currentRemoteDescription?.sdp && room.answer.sdp !== pendingAnswerSdp) {
         pendingAnswerSdp = room.answer.sdp;
         localPeer.setRemoteDescription(room.answer)
           .catch(() => setCallStatus('Remote answer was invalid'))
           .finally(() => { pendingAnswerSdp = ''; });
+      } else if (
+        localPeer
+        && localPeer.signalingState === 'stable'
+        && room.offer
+        && room.offer.sdp !== localPeer.currentRemoteDescription?.sdp
+        && room.offer.sdp !== localPeer.localDescription?.sdp
+      ) {
+        try {
+          await localPeer.setRemoteDescription(room.offer);
+          const nextAnswer = await localPeer.createAnswer();
+          await localPeer.setLocalDescription(nextAnswer);
+          await publishCallAnswer(firestoreDb, roomId, nextAnswer, { status: room.status === 'connected' ? null : 'connected' });
+        } catch {
+          setCallStatus('Camera/media renegotiation failed');
+        }
       }
-      if (isTerminalCallStatus(room.status)) handleRemoteTerminalCall(room.status);
     }, () => setCallStatus('Call room signaling unavailable')));
     const iceConfig = await getCallIceConfiguration();
     if (activeCallRoomIdRef.current !== roomId) return;
@@ -670,12 +688,18 @@ export default function useCallsManager({
           handleRemoteTerminalCall(nextRoom.status);
           return;
         }
-        if (activePeer && nextRoom.status === 'reconnecting' && nextRoom.offer && nextRoom.offer.sdp !== activePeer.currentRemoteDescription?.sdp) {
+        if (
+          activePeer
+          && !isTerminalCallStatus(nextRoom.status)
+          && nextRoom.offer
+          && nextRoom.offer.sdp !== activePeer.currentRemoteDescription?.sdp
+          && nextRoom.offer.sdp !== activePeer.localDescription?.sdp
+        ) {
           try {
             await activePeer.setRemoteDescription(nextRoom.offer);
             const restartAnswer = await activePeer.createAnswer();
             await activePeer.setLocalDescription(restartAnswer);
-            await publishCallAnswer(firestoreDb, room.id, restartAnswer);
+            await publishCallAnswer(firestoreDb, room.id, restartAnswer, { status: nextRoom.status === 'connected' ? null : 'connected' });
           } catch {
             setCallStatus('Reconnect negotiation failed');
           }
@@ -869,6 +893,8 @@ export default function useCallsManager({
 
   function handleRemoteTerminalCall(status) {
     const label = status === 'ended' ? 'Call ended' : `Call ${status}`;
+    acceptingCallRef.current = false;
+    setAcceptingIncomingCall(false);
     completeActiveConversationLog?.();
     resetWebRtcPreview(label);
     stopCamera?.();
@@ -879,6 +905,40 @@ export default function useCallsManager({
     setChatCallInfoOpen(false);
     setChatCallMoreOpen(false);
     setChatCallHistoryOpen(false);
+  }
+
+  async function syncLocalTracksToActivePeers(stream) {
+    if (!stream?.getTracks || !peerRefs.current.length) return;
+    const roomId = activeCallRoomIdRef.current;
+    const liveTracks = stream.getTracks().filter((track) => track.readyState === 'live');
+    for (const peer of peerRefs.current) {
+      if (!peer || peer.connectionState === 'closed') continue;
+      let needsRenegotiation = false;
+      const senders = typeof peer.getSenders === 'function' ? peer.getSenders() : [];
+      for (const track of liveTracks) {
+        const matchingSender = senders.find((sender) => (
+          sender.track?.kind === track.kind
+          || (!sender.track && (track.kind === 'audio' ? sender.dtmf !== null : sender.dtmf === null))
+        ));
+        if (matchingSender) {
+          if (matchingSender.track !== track) {
+            await matchingSender.replaceTrack(track).catch(() => undefined);
+          }
+        } else if (typeof peer.addTrack === 'function') {
+          peer.addTrack(track, stream);
+          needsRenegotiation = true;
+        }
+      }
+      if (needsRenegotiation && roomId && firestoreDb && peer.signalingState === 'stable') {
+        try {
+          const offer = await peer.createOffer();
+          await peer.setLocalDescription(offer);
+          await publishCallOffer(firestoreDb, roomId, offer, { status: null });
+        } catch {
+          // Renegotiation will retry if ICE/signaling settles
+        }
+      }
+    }
   }
 
   async function endCallSession(event) {
@@ -1170,6 +1230,7 @@ export default function useCallsManager({
     resetWebRtcPreview,
     handleRemoteTerminalCall,
     getCallIceConfiguration,
+    syncLocalTracksToActivePeers,
   };
 }
 

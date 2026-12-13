@@ -1257,6 +1257,7 @@ function App() {
     toggleCallTranslation,
     startWebRtcPreview,
     sendCaptionSync,
+    syncLocalTracksToActivePeers,
   } = useCallsManager({
     fetchJson,
     firestoreDb,
@@ -3547,7 +3548,13 @@ function App() {
       stopMediaStream(streamRef.current);
       streamRef.current = null;
     }
-    if (streamRef.current) return true;
+    const existingHasLiveVideo = Boolean(
+      streamRef.current?.getVideoTracks?.().some((track) => track.readyState === 'live'),
+    );
+    if (streamRef.current && existingHasLiveVideo) {
+      await syncLocalTracksToActivePeers?.(streamRef.current);
+      return true;
+    }
 
     if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
       setStatus('Camera requires HTTPS or localhost');
@@ -3566,9 +3573,13 @@ function App() {
         .then(() => ({ ready: typeof window.Hands === 'function', error: null }))
         .catch((error) => ({ ready: false, error }));
       const acquired = await acquireCameraStream(navigator.mediaDevices, settings.camera, facingModeOverride);
-      const { stream, resolution: cameraResolution } = acquired;
+      let stream = acquired.stream;
+      const cameraResolution = acquired.resolution;
 
-      if (micEnabled) {
+      if (streamRef.current) {
+        stream.getVideoTracks().forEach((track) => streamRef.current.addTrack(track));
+        stream = streamRef.current;
+      } else if (micEnabled) {
         const microphone = await attachMicrophoneTrack(navigator.mediaDevices, stream, settings.microphone);
         if (!microphone.added) setStatus('Camera active · microphone unavailable');
       }
@@ -3578,6 +3589,7 @@ function App() {
       setCameraEnabled(true);
       setStatus('Camera active');
       setApiRecovery({ active: false, message: '' });
+      await syncLocalTracksToActivePeers?.(stream);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});

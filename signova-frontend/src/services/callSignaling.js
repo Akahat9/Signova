@@ -5,6 +5,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -37,13 +38,34 @@ function serializeCandidate(candidate) {
   };
 }
 
+export function getCallEnvironmentPrefix() {
+  if (typeof window === 'undefined') return 'prod__';
+  const host = String(window.location?.hostname || '').toLowerCase();
+  return ['localhost', '127.0.0.1'].includes(host) ? 'local__' : 'prod__';
+}
+
+export function matchesCurrentCallEnvironment(roomId = '') {
+  const id = String(roomId || '');
+  const prefix = getCallEnvironmentPrefix();
+  if (prefix === 'local__') return id.startsWith('local__');
+  return !id.startsWith('local__');
+}
+
+function generateCallRoomId(prefix) {
+  const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID().replace(/-/g, '')
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}${randomPart}`;
+}
+
 export async function createCallRoom(db, { callerUid, calleeUid, mediaType = 'video' }) {
   const caller = assertUid(callerUid, 'callerUid');
   const callee = assertUid(calleeUid, 'calleeUid');
   if (caller === callee) throw new Error('Caller and callee must be different users');
   if (!['video', 'voice'].includes(mediaType)) throw new Error('Unsupported call media type');
 
-  const reference = await addDoc(collection(db, 'callRooms'), {
+  const roomId = generateCallRoomId(getCallEnvironmentPrefix());
+  await setDoc(doc(db, 'callRooms', roomId), {
     callerUid: caller,
     calleeUid: callee,
     participantUids: [caller, callee],
@@ -53,7 +75,7 @@ export async function createCallRoom(db, { callerUid, calleeUid, mediaType = 'vi
     updatedAt: serverTimestamp(),
     expiresAtMillis: Date.now() + (10 * 60 * 1000),
   });
-  return reference.id;
+  return roomId;
 }
 
 export function watchIncomingCalls(db, uid, onChange, onError) {
@@ -62,7 +84,7 @@ export function watchIncomingCalls(db, uid, onChange, onError) {
     query(collection(db, 'callRooms'), where('calleeUid', '==', calleeUid)),
     (snapshot) => onChange(snapshot.docs
       .map((item) => ({ id: item.id, ...item.data() }))
-      .filter((room) => isIncomingCallStatus(room.status) && room.expiresAtMillis > Date.now())
+      .filter((room) => matchesCurrentCallEnvironment(room.id) && isIncomingCallStatus(room.status) && room.expiresAtMillis > Date.now())
       .sort((left, right) => Number(right.expiresAtMillis || 0) - Number(left.expiresAtMillis || 0))),
     onError,
   );
@@ -74,20 +96,22 @@ export function watchCallRoom(db, roomId, onChange, onError) {
   }, onError);
 }
 
-export async function publishCallOffer(db, roomId, offer) {
-  await updateDoc(doc(db, 'callRooms', roomId), {
+export async function publishCallOffer(db, roomId, offer, { status = 'connecting' } = {}) {
+  const payload = {
     offer: serializeDescription(offer),
-    status: 'connecting',
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (status) payload.status = status;
+  await updateDoc(doc(db, 'callRooms', roomId), payload);
 }
 
-export async function publishCallAnswer(db, roomId, answer) {
-  await updateDoc(doc(db, 'callRooms', roomId), {
+export async function publishCallAnswer(db, roomId, answer, { status = 'connected' } = {}) {
+  const payload = {
     answer: serializeDescription(answer),
-    status: 'connected',
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (status) payload.status = status;
+  await updateDoc(doc(db, 'callRooms', roomId), payload);
 }
 
 export async function setCallRoomStatus(db, roomId, status) {
