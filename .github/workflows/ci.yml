@@ -32,10 +32,10 @@ jobs:
             Backend (Node.js)/package-lock.json
             signova-frontend/package-lock.json
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: pip
           cache-dependency-path: ai-service/requirements-deploy.txt
 
@@ -54,7 +54,9 @@ jobs:
           sudo npm install --global firebase-tools@15.23.0
 
       - name: Install Python dependencies
-        run: python -m pip install -r ai-service/requirements-deploy.txt
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          python -m pip install -r ai-service/requirements-deploy.txt
 
       - name: Verify backend
         run: |
