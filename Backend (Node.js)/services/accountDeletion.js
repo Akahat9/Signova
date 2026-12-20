@@ -1,6 +1,7 @@
 const { readJson, sendJson } = require('./aiClient');
 const { getFirebaseAdmin, verifyFirebaseRequest } = require('./firebaseAdmin');
 const { cleanupMongoAccountData } = require('./mongoAccountDeletion');
+const { isPostgresConfigured, query: pgQuery } = require('./postgresClient');
 const { enforceRateLimit, statusForError } = require('./requestSecurity');
 
 const DEFAULT_RECENT_AUTH_SECONDS = 10 * 60;
@@ -80,6 +81,15 @@ async function deleteAccountData({
   for (const item of postSnapshot.docs || []) await recursiveDelete(item.ref);
   summary.identityMappings = await deleteSnapshotRefs(identitySnapshot, deleteRef);
   summary.mongo = await cleanupMongo({ uid });
+  if (isPostgresConfigured()) {
+    await pgQuery('DELETE FROM user_profiles WHERE uid = $1', [uid]);
+    await pgQuery('DELETE FROM contacts WHERE owner_uid = $1', [uid]);
+    await pgQuery('DELETE FROM group_members WHERE uid = $1', [uid]);
+    await pgQuery('DELETE FROM ai_feedback WHERE uid = $1', [uid]);
+    await pgQuery('UPDATE community_signs SET author_uid = $1 WHERE author_uid = $2', ['deleted-user', uid]);
+    await pgQuery('UPDATE moderation_reports SET reporter_uid = $1 WHERE reporter_uid = $2', ['deleted-user', uid]);
+    summary.postgres = { cleaned: true };
+  }
 
   summary.storageObjects += await deleteStoragePrefix(bucket, `users/${uid}/`);
   summary.storageObjects += await deleteStoragePrefix(bucket, `community/${uid}/`);

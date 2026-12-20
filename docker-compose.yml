@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-signova}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-signova}
+      POSTGRES_DB: ${POSTGRES_DB:-signova}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    environment:
+      SIGNOVA_AI_HOST: 0.0.0.0
+      SIGNOVA_AI_PORT: 8000
+      SIGNOVA_AI_SERVICE_TOKEN: ${SIGNOVA_AI_SERVICE_TOKEN:-signova-local-dev-token}
+      SIGNOVA_USE_ONNX: "true"
+      SIGNOVA_MAX_CONCURRENT_INFERENCES: "2"
+      SIGNOVA_INFERENCE_ACQUIRE_TIMEOUT: "2.0"
+      SIGNOVA_ALLOWED_ORIGINS: ${SIGNOVA_ALLOWED_ORIGINS:-http://localhost:3000,https://signova-6e929.web.app}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./Backend (Node.js)
+      dockerfile: Dockerfile
+    environment:
+      PORT: 5000
+      NODE_ENV: production
+      SIGNOVA_AI_URL: http://ai-service:8000
+      SIGNOVA_AI_SERVICE_TOKEN: ${SIGNOVA_AI_SERVICE_TOKEN:-signova-local-dev-token}
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: ${DATABASE_URL:-postgresql://signova:signova@postgres:5432/signova}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_S3_REGION: ${AWS_S3_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      AWS_S3_PUBLIC_BASE_URL: ${AWS_S3_PUBLIC_BASE_URL:-}
+      SIGNOVA_ALLOWED_ORIGINS: ${SIGNOVA_ALLOWED_ORIGINS:-http://localhost:3000,https://signova-6e929.web.app}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-signova-6e929}
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+      - ai-service
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://backend:5000"]
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:

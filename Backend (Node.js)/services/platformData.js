@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { readJson, sendJson } = require('./aiClient');
 const { getFirebaseAdmin, verifyFirebaseRequest } = require('./firebaseAdmin');
 const { getMongoDatabase, mongoHealth } = require('./mongoClient');
+const { isPostgresConfigured, postgresHealth, query: pgQuery } = require('./postgresClient');
 
 const SIGN_TYPES = new Set(['letter', 'word', 'sentence']);
 const SIGN_STATUSES = new Set(['draft', 'published', 'archived']);
@@ -29,9 +30,13 @@ async function handlePlatformHealth(req, res) {
       role: 'authentication, private identity mapping, realtime chat/calling, live community posts, and media',
       configured: Boolean(process.env.FIREBASE_PROJECT_ID),
     },
+    postgresql: {
+      ...(await postgresHealth()),
+      role: 'primary relational store for profiles, contacts, groups, signs, moderation, and AI feedback',
+    },
     mongodb: {
       ...(await mongoHealth()),
-      role: 'sign catalogue, post moderation/search projections, AI feedback, benchmark metadata, and aggregates',
+      role: 'legacy fallback for sign catalogue, moderation, and AI feedback when PostgreSQL is unconfigured',
     },
   });
 }
@@ -87,6 +92,16 @@ async function handleCommunityPostReportWithDependencies(req, res, dependencies 
     const token = await authenticate(req);
     const document = buildModerationCase(await parseJson(req), token.uid);
     await ensurePostExists(document.postId);
+    if (!dependencies.getMongoDatabase && isPostgresConfigured()) {
+      const result = await pgQuery(
+        `INSERT INTO moderation_reports (id, post_id, reporter_uid, category, reason, status)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [document.moderationId, document.postId, token.uid, document.category, document.reason, document.status],
+      );
+      sendJson(res, 201, { reported: true, moderationId: result.rows[0]?.id || document.moderationId });
+      return;
+    }
     const database = await openMongo();
     const saved = await database.collection('communityPostModeration').findOneAndUpdate(
       { postId: document.postId, reporterUid: token.uid },
@@ -148,6 +163,34 @@ async function handleCreateCommunitySign(req, res) {
       updatedAt: now,
       publishedAt: null,
     };
+    if (isPostgresConfigured()) {
+      await pgQuery(
+        `INSERT INTO community_signs (id, author_uid, label, sign, language, hint, visibility, allow_ai_training)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (id) DO UPDATE SET
+           label = EXCLUDED.label,
+           sign = EXCLUDED.sign,
+           language = EXCLUDED.language,
+           hint = EXCLUDED.hint,
+           visibility = EXCLUDED.visibility,
+           allow_ai_training = EXCLUDED.allow_ai_training`,
+        [
+          document.signId,
+          token.uid,
+          document.title.toLowerCase().replace(/\s+/g, '_'),
+          document.title,
+          document.languageFamily || 'ISL',
+          document.meaning || document.description,
+          document.visibility,
+          document.trainingConsent,
+        ],
+      );
+      sendJson(res, 201, {
+        signId: document.signId,
+        status: document.status,
+      });
+      return;
+    }
     const database = await getMongoDatabase();
     await database.collection('communitySigns').updateOne(
       { signId: document.signId, creatorUid: token.uid },
@@ -168,6 +211,19 @@ async function handleCreateCommunitySign(req, res) {
 
 async function handleListCommunitySigns(req, res, url) {
   try {
+    if (isPostgresConfigured()) {
+      const limit = safeLimit(url);
+      const result = await pgQuery(
+        `SELECT id AS "signId", label, sign AS title, language AS "languageFamily", hint AS meaning, visibility, created_at AS "createdAt"
+         FROM community_signs
+         WHERE LOWER(visibility) IN ('public', 'community')
+         ORDER BY created_at DESC
+         LIMIT $1`,
+        [limit],
+      );
+      sendJson(res, 200, { signs: result.rows });
+      return;
+    }
     const database = await getMongoDatabase();
     const signs = await database.collection('communitySigns')
       .find(
@@ -211,6 +267,28 @@ async function handleAiFeedback(req, res) {
     const confidence = Number.isFinite(requestedConfidence)
       ? Math.max(0, Math.min(1, requestedConfidence))
       : 0;
+    if (isPostgresConfigured()) {
+      await pgQuery(
+        `INSERT INTO ai_feedback (id, uid, label, expected_label, confidence, metadata)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+        [
+          crypto.randomUUID(),
+          token.uid,
+          label,
+          cleanText(payload.expectedLabel, 120),
+          confidence,
+          JSON.stringify({
+            model: cleanText(payload.model, 80),
+            language: cleanText(payload.language, 40),
+            mode: cleanText(payload.mode, 40),
+            reason: cleanText(payload.reason, 500),
+            consentForTraining: Boolean(payload.consentForTraining),
+          }),
+        ],
+      );
+      sendJson(res, 201, { recorded: true });
+      return;
+    }
     const database = await getMongoDatabase();
     await database.collection('aiFeedback').insertOne({
       feedbackId: crypto.randomUUID(),

@@ -128,6 +128,7 @@ import { loadMediaPipeScripts, MEDIAPIPE_HANDS_BASE_URL } from './features/camer
 import { extract165DVector } from './features/camera/holisticFeatureExtractor';
 import { createCameraFrameLoop } from './features/camera/cameraFrameLoop';
 import { uploadDurableProfilePhoto } from './features/profile/profilePhotoService';
+import { tryUploadMediaViaS3 } from './services/s3MediaUpload';
 import {
   COMMUNITY_CONTRIBUTORS,
   COMMUNITY_GROUPS,
@@ -220,7 +221,7 @@ const COLD_START_REQUEST_TIMEOUT_MS = 65_000;
 const AUTH_PROFILE_READ_TIMEOUT_MS = 900;
 const DISPLAY_THEME_STORAGE_KEY = 'signova-display-theme-v1';
 const TEMPORAL_BUFFER_SIZE = 8;
-const ENGINE_NAME = 'Signova AI Synapse Engine';
+const ENGINE_NAME = 'Signova Engine';
 
 function resolveStartupValue(promise, fallback, timeoutMs = AUTH_PROFILE_READ_TIMEOUT_MS) {
   return new Promise((resolve) => {
@@ -381,6 +382,7 @@ function App() {
   const rtmwInFlightRef = useRef(false);
   const rtmwIntervalRef = useRef(1000);
   const rtmwSnapshotCanvasRef = useRef(null);
+  const rtmwServerDisabledRef = useRef(process.env.REACT_APP_ENABLE_RTMW === 'false');
   const mediaPipeCropCanvasRef = useRef(null);
   const activeSignerRoiRef = useRef(null);
   const currentMediaPipeRoiRef = useRef(null);
@@ -2214,11 +2216,19 @@ function App() {
     const deviceLabel = navigator.userAgentData?.platform || 'Web';
     const publish = (state) => {
       if (stopped) return;
+      const effectiveState = settings.privacy.showOnlineStatus ? state : 'hidden';
       writeUserPresence({
         firestore: firestoreDb,
         uid,
-        state: settings.privacy.showOnlineStatus ? state : 'hidden',
+        state: effectiveState,
         deviceLabel,
+      }).catch(() => {});
+      void fetchJson('/api/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: effectiveState === 'away' ? 'idle' : effectiveState === 'hidden' ? 'offline' : effectiveState,
+        }),
       }).catch(() => {});
     };
     publish(document.visibilityState === 'hidden' ? 'away' : 'online');
@@ -2332,7 +2342,7 @@ function App() {
       temporalFramesRef.current = [];
       setLiveSign(null);
       setCaption('Waiting for signs');
-      setLearningFeedback('Signova AI Synapse Engine is off.');
+      setLearningFeedback('Signova Engine is off.');
       setStatus(cameraEnabled ? 'Camera active - Synapse off' : 'Camera off - Synapse off');
     } else {
       setStatus(cameraEnabled ? 'Camera active - Synapse on' : 'Synapse ready');
@@ -3044,9 +3054,14 @@ function App() {
   }
 
   async function buildSentenceFromLabels(labels) {
+    const cleanLabels = Array.isArray(labels) ? labels.filter((item) => Boolean(String(item || '').trim())) : [];
+    if (!cleanLabels.length) {
+      setSentence('Waiting for signs');
+      return;
+    }
     const now = Date.now();
     if (now - lastSentenceBuildAt.current < 500) {
-      setSentence(labels.map((item) => item.replace('_', ' ')).join(' '));
+      setSentence(cleanLabels.map((item) => item.replace('_', ' ')).join(' '));
       return;
     }
     lastSentenceBuildAt.current = now;
@@ -3055,11 +3070,11 @@ function App() {
       const data = await fetchJson('/api/sentence', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ labels, output_language: runtimeSettingsRef.current.outputLanguage || settings.translation.language }),
+        body: JSON.stringify({ labels: cleanLabels, output_language: runtimeSettingsRef.current.outputLanguage || settings.translation.language }),
       });
-      setSentence(data.sentence || labels.join(' '));
+      setSentence(data.sentence || cleanLabels.join(' '));
     } catch {
-      setSentence(labels.map((item) => item.replace('_', ' ')).join(' '));
+      setSentence(cleanLabels.map((item) => item.replace('_', ' ')).join(' '));
     }
   }
 
@@ -3103,7 +3118,12 @@ function App() {
   }
 
   async function sendRtmwSnapshot(video) {
-    if (!chatCallScreenRef.current || rtmwInFlightRef.current || video.readyState < 2) return;
+    if (
+      rtmwServerDisabledRef.current
+      || !chatCallScreenRef.current
+      || rtmwInFlightRef.current
+      || video.readyState < 2
+    ) return;
     const now = Date.now();
     if (now - rtmwLastSentAtRef.current < rtmwIntervalRef.current) return;
     rtmwLastSentAtRef.current = now;
@@ -3132,6 +3152,12 @@ function App() {
           timestamp: Date.now() / 1000,
         }),
       });
+      if (data?.enabled === false || data?.available === false || data?.status === 'disabled') {
+        rtmwServerDisabledRef.current = true;
+        rtmwActivePersonIdRef.current = '';
+        activeSignerRoiRef.current = null;
+        return;
+      }
       rtmwIntervalRef.current = Math.min(1800, Math.max(450, Number(data.recommended_interval_ms || 1000)));
       updateActiveSignerRoi(data);
     } catch {
@@ -3252,11 +3278,17 @@ function App() {
 
     if (!synapseEnabledRef.current) {
       setStatus('Camera active - turn on Synapse for signs');
-      setLearningFeedback('Synapse Engine is off. Turn it on to translate signs.');
+      setLearningFeedback('Signova Engine is off. Turn it on to translate signs.');
       return;
     }
 
     const landmarks = toPointArray(mappedHandLandmarks[0]);
+    const hasValidLandmarks = Array.isArray(landmarks)
+      && landmarks.length >= 21
+      && landmarks.some((point) => point && (Number(point.x) !== 0 || Number(point.y) !== 0));
+    if (!hasValidLandmarks) {
+      return;
+    }
     const now = Date.now();
     const multimodalVector = extract165DVector({
       poseLandmarks: results.poseLandmarks,
@@ -3278,7 +3310,7 @@ function App() {
       },
     ].slice(-TEMPORAL_BUFFER_SIZE);
 
-    if (now - lastSentAt.current < PREDICTION_INTERVAL_MS || predictionInFlightRef.current) return;
+    if (!temporalFramesRef.current.length || now - lastSentAt.current < PREDICTION_INTERVAL_MS || predictionInFlightRef.current) return;
     lastSentAt.current = now;
     predictionInFlightRef.current = true;
 
@@ -3289,7 +3321,7 @@ function App() {
         model: runtimeSettingsRef.current.recognitionModel === 'mixed' ? '' : runtimeSettingsRef.current.recognitionModel,
       };
       let prediction = null;
-      if (chatCallScreenRef.current && rtmwSessionIdRef.current && rtmwActivePersonIdRef.current) {
+      if (!rtmwServerDisabledRef.current && chatCallScreenRef.current && rtmwSessionIdRef.current && rtmwActivePersonIdRef.current) {
         try {
           prediction = await fetchJson('/api/predict-sequence-v2', {
             method: 'POST',
@@ -3650,7 +3682,9 @@ function App() {
           };
         },
         processFrame: async (video) => {
-          void sendRtmwSnapshot(video);
+          if (!rtmwServerDisabledRef.current && chatCallScreenRef.current) {
+            void sendRtmwSnapshot(video);
+          }
           await hands.send({ image: getMediaPipeInput(video) });
         },
         onFrameError: () => setStatus('MediaPipe frame skipped'),
@@ -3680,7 +3714,7 @@ function App() {
     stopMediaStream(streamRef.current);
     streamRef.current = null;
     const rtmwSessionId = rtmwSessionIdRef.current;
-    if (rtmwSessionId) {
+    if (rtmwSessionId && !rtmwServerDisabledRef.current) {
       void fetchJson('/api/wholebody/session/clear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -4109,6 +4143,19 @@ function App() {
       updatedAt: serverTimestamp(),
     };
     await setDoc(doc(firestoreDb, 'users', user.uid), profilePayload, { merge: true });
+    void fetchJson('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: profile.name,
+        username,
+        email: profile.email,
+        phone,
+        showNumber: Boolean(profile.showNumber),
+        privacySettings: settings.privacy,
+        learningProgress: { savedCount: savedLearningItems.length },
+      }),
+    }).catch(() => {});
     if (username) {
       try {
         await setDoc(doc(firestoreDb, 'publicUserIdentities', username), {
@@ -5126,6 +5173,11 @@ function App() {
       return deduplicateContacts(updated).uniqueContacts;
     });
     await saveUserDoc('contacts', nextContact).catch(() => {});
+    void fetchJson('/api/contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextContact),
+    }).catch(() => {});
     setSelectedChatId(id);
     setContactForm(EMPTY_CONTACT_FORM);
     setContactFormError('');
@@ -6115,13 +6167,35 @@ function App() {
     }
     try {
       setStatus('Uploading profile photo…');
-      const uploadedPhoto = await uploadDurableProfilePhoto({
+      const s3Uploaded = await tryUploadMediaViaS3({
+        fetchJson,
         file,
-        ownerUid: authenticatedFirebaseUser.uid,
-        previousPath: settings.account.profilePhotoPath,
-        storage: firebaseStorage,
-        firestore: firestoreDb,
+        kind: 'avatar',
+        contentType: file.type,
       });
+      const uploadedPhoto = s3Uploaded
+        ? { profilePhotoUrl: s3Uploaded.publicUrl, profilePhotoPath: s3Uploaded.objectKey }
+        : await uploadDurableProfilePhoto({
+            file,
+            ownerUid: authenticatedFirebaseUser.uid,
+            previousPath: settings.account.profilePhotoPath,
+            storage: firebaseStorage,
+            firestore: firestoreDb,
+          });
+      if (s3Uploaded) {
+        void fetchJson('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: settings.account.name,
+            username: settings.account.username,
+            email: settings.account.email,
+            phone: settings.account.phone,
+            showNumber: Boolean(settings.privacy.showNumber),
+            privacySettings: settings.privacy,
+          }),
+        }).catch(() => {});
+      }
       setSettings((current) => ({
         ...current,
         account: { ...current.account, profilePhoto: uploadedPhoto.profilePhotoUrl, profilePhotoPath: uploadedPhoto.profilePhotoPath },

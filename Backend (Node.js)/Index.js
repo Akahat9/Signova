@@ -7,13 +7,18 @@ const { handleCommunityHeartbeat, handleCommunityInstall, handleCommunityStats }
 const { handleCommunityPostAction, handleCommunityPostLikes } = require('./services/communityActions');
 const { handleIceConfig } = require('./services/callInfrastructure');
 const { mongoHealth } = require('./services/mongoClient');
+const { postgresHealth } = require('./services/postgresClient');
+const { handleGetPresence, handleSetPresence } = require('./services/presence');
+const { redisHealth } = require('./services/redisClient');
+const { handlePresignMediaUpload, s3Health } = require('./services/s3Storage');
+const { handleGetProfile, handleListContacts, handleUpsertContact, handleUpsertProfile } = require('./services/userData');
 const { handleClaimMlsKeyPackage } = require('./services/mlsKeyPackages');
 const { handleClientError } = require('./services/clientErrors');
 const { handleDeleteAccount } = require('./services/accountDeletion');
 const { handleIdentityCheck, handleIdentityLogin, handleIdentityRecovery, handleIdentityRegister, handleIdentityResolve } = require('./services/identityResolver');
 const { verifyFirebaseRequest } = require('./services/firebaseAdmin');
 const { statusForError } = require('./services/requestSecurity');
-const { instrumentRequest, write: log } = require('./services/logger');
+const { getTelemetrySummary, instrumentRequest, write: log } = require('./services/logger');
 const {
   handleAiFeedback,
   handleCreateCommunitySign,
@@ -38,9 +43,11 @@ async function handler(req, res) {
 
   if (req.method === 'GET' && (path === '/health' || path === '/api/health')) {
     try {
-      const [aiHealth, mongo] = await Promise.all([
+      const [aiHealth, mongo, redis, postgres] = await Promise.all([
         health().catch((error) => ({ data: { status: 'offline', error: error.message } })),
         mongoHealth().catch(() => ({ configured: false, status: 'unavailable' })),
+        redisHealth().catch(() => ({ configured: false, status: 'unavailable' })),
+        postgresHealth().catch(() => ({ configured: false, status: 'unavailable' })),
       ]);
       const isDegraded = aiHealth.data?.status !== 'ok';
       sendJson(res, 200, {
@@ -49,6 +56,9 @@ async function handler(req, res) {
         status: isDegraded ? 'degraded' : 'ok',
         ai: aiHealth.data,
         mongo,
+        redis,
+        postgres,
+        s3: s3Health(),
       });
     } catch (error) {
       sendJson(res, 200, {
@@ -102,6 +112,51 @@ async function handler(req, res) {
     } catch (error) {
       sendJson(res, statusForError(error), { error: error.message, signs: [] });
     }
+    return;
+  }
+
+  if (req.method === 'GET' && path === '/api/telemetry') {
+    try {
+      await verifyFirebaseRequest(req);
+      sendJson(res, 200, getTelemetrySummary());
+    } catch (error) {
+      sendJson(res, statusForError(error), { error: error.message });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && path === '/api/presence') {
+    await handleGetPresence(req, res, url);
+    return;
+  }
+
+  if (req.method === 'POST' && path === '/api/presence') {
+    await handleSetPresence(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && path === '/api/profile') {
+    await handleGetProfile(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && path === '/api/profile') {
+    await handleUpsertProfile(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && path === '/api/contacts') {
+    await handleListContacts(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && path === '/api/contacts') {
+    await handleUpsertContact(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && path === '/api/media/presign') {
+    await handlePresignMediaUpload(req, res);
     return;
   }
 

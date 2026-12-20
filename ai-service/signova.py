@@ -19,12 +19,13 @@ sys.path.insert(0, str(ROOT))
 from Models.predict import ASLImagePredictor, LandmarkGesturePredictor, GESTURE_PHRASES, translations_for_label  # noqa: E402
 from Models.holistic_engine import MediaPipeHolisticEngine  # noqa: E402
 from Models.rtmw_engine import RTMWWholeBodyEngine  # noqa: E402
+from telemetry import telemetry  # noqa: E402
 
 HOST = os.getenv("SIGNOVA_AI_HOST", "127.0.0.1")
 # Render and similar platforms assign the public listening port through PORT.
 # Keep SIGNOVA_AI_PORT as the local-development fallback.
 PORT = int(os.getenv("PORT") or os.getenv("SIGNOVA_AI_PORT", "8000"))
-ENGINE_NAME = "Signova AI Synapse Engine"
+ENGINE_NAME = "Signova Engine"
 ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("SIGNOVA_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()]
 MAX_REQUEST_BYTES = int(os.getenv("SIGNOVA_MAX_REQUEST_BYTES", str(5 * 1024 * 1024)))
 AI_SERVICE_TOKEN = os.getenv("SIGNOVA_AI_SERVICE_TOKEN", "")
@@ -434,6 +435,7 @@ class SignovaHandler(BaseHTTPRequestHandler):
         return self.headers.get("Authorization") == f"Bearer {AI_SERVICE_TOKEN}"
 
     def _send_json(self, status, payload):
+        self._last_status = status
         safe_payload = payload
         if status >= 500 and "error" in payload:
             safe_payload = {"error": "Internal AI service error"}
@@ -445,7 +447,7 @@ class SignovaHandler(BaseHTTPRequestHandler):
         if cors_origin:
             self.send_header("Access-Control-Allow-Origin", cors_origin)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, traceparent, tracestate")
         self.send_header("Vary", "Origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
@@ -478,182 +480,233 @@ class SignovaHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path.startswith("/api/"):
             path = path[4:]
-        if path == "/health":
-            self._send_json(200, {"service": "Signova AI", "status": "ok"})
-            return
-        if not self._authorized():
-            self._send_json(401, {"error": "Authentication required"})
-            return
-        if path == "/":
-            self._send_json(
-                200,
-                {
-                    "service": "Signova AI",
-                    "engine": ENGINE_NAME,
-                    "status": "ok",
-                    "endpoints": ["/health", "/signs", "/metrics", "/prediction-telemetry", "/wholebody/status", "/wholebody/metrics", "/wholebody/frame", "/predict-sequence", "/predict-sequence-v2", "/predict-landmarks", "/predict-image", "/sentence"],
-                },
-            )
-            return
-        if path == "/ready":
-            image = get_image_predictor()
-            supported_labels = get_supported_labels()
-            self._send_json(
-                200,
-                {
-                    "service": "Signova AI",
-                    "engine": ENGINE_NAME,
-                    "status": "ok",
-                    "image_model_available": image.available(),
-                    "landmark_model_available": get_landmark_predictor().mlp_predictor.available(),
-                    "sequence_model_available": get_landmark_predictor().sequence_predictor.available(),
-                    "sequence_models": get_landmark_predictor().sequence_predictor.available_models(),
-                    "asl_vocabulary": get_landmark_predictor().sequence_predictor.asl_vocabulary_summary(),
-                    "supported_label_count": len(supported_labels),
-                    "sign_catalog_endpoint": "/signs",
-                    "wholebody": get_wholebody_engine().status(),
-                },
-            )
-            return
-        if path == "/metrics":
-            predictor = get_landmark_predictor()
-            self._send_json(
-                200,
-                {
-                    "engine": ENGINE_NAME,
-                    "primary_metric": "f1_macro",
-                    "note": "Macro F1 is the best headline metric for imbalanced sign datasets.",
-                    "sequence_models": predictor.sequence_predictor.available_models(),
-                    "metrics": predictor.sequence_predictor.metrics(),
-                    "asl_vocabulary": predictor.sequence_predictor.asl_vocabulary_summary(),
-                },
-            )
-            return
-        if path == "/signs":
-            predictor = get_landmark_predictor()
-            self._send_json(
-                200,
-                {
-                    "engine": ENGINE_NAME,
-                    "asl_vocabulary": predictor.sequence_predictor.asl_vocabulary_summary(),
-                    "signs": get_supported_signs(),
-                },
-            )
-            return
-        if path == "/wholebody/status":
-            self._send_json(200, get_wholebody_engine().status())
-            return
-        if path == "/wholebody/metrics":
-            self._send_json(200, get_wholebody_engine().runtime_metrics())
-            return
-        if path == "/prediction-telemetry":
-            self._send_json(200, get_prediction_telemetry().report(get_landmark_predictor()))
-            return
-        self._send_json(404, {"error": "Not found"})
+        started_at = time.perf_counter()
+        self._last_status = 500
+        parent_ctx = telemetry.extract_context(self.headers)
+        with telemetry.start_span(f"HTTP GET {path}", attributes={"http.method": "GET", "http.route": path}, parent_context=parent_ctx) as http_span:
+            try:
+                if path == "/health":
+                    self._send_json(200, {"service": "Signova AI", "status": "ok"})
+                    return
+                if not self._authorized():
+                    self._send_json(401, {"error": "Authentication required"})
+                    return
+                if path == "/":
+                    self._send_json(
+                        200,
+                        {
+                            "service": "Signova AI",
+                            "engine": ENGINE_NAME,
+                            "status": "ok",
+                            "endpoints": ["/health", "/signs", "/metrics", "/telemetry", "/prediction-telemetry", "/wholebody/status", "/wholebody/metrics", "/wholebody/frame", "/predict-sequence", "/predict-sequence-v2", "/predict-landmarks", "/predict-image", "/sentence"],
+                        },
+                    )
+                    return
+                if path == "/ready":
+                    image = get_image_predictor()
+                    supported_labels = get_supported_labels()
+                    self._send_json(
+                        200,
+                        {
+                            "service": "Signova AI",
+                            "engine": ENGINE_NAME,
+                            "status": "ok",
+                            "image_model_available": image.available(),
+                            "landmark_model_available": get_landmark_predictor().mlp_predictor.available(),
+                            "sequence_model_available": get_landmark_predictor().sequence_predictor.available(),
+                            "sequence_models": get_landmark_predictor().sequence_predictor.available_models(),
+                            "asl_vocabulary": get_landmark_predictor().sequence_predictor.asl_vocabulary_summary(),
+                            "supported_label_count": len(supported_labels),
+                            "sign_catalog_endpoint": "/signs",
+                            "wholebody": get_wholebody_engine().status(),
+                        },
+                    )
+                    return
+                if path == "/metrics":
+                    predictor = get_landmark_predictor()
+                    self._send_json(
+                        200,
+                        {
+                            "engine": ENGINE_NAME,
+                            "primary_metric": "f1_macro",
+                            "note": "Macro F1 is the best headline metric for imbalanced sign datasets.",
+                            "sequence_models": predictor.sequence_predictor.available_models(),
+                            "metrics": predictor.sequence_predictor.metrics(),
+                            "asl_vocabulary": predictor.sequence_predictor.asl_vocabulary_summary(),
+                            "otel": telemetry.summary(),
+                        },
+                    )
+                    return
+                if path == "/telemetry":
+                    self._send_json(200, telemetry.summary())
+                    return
+                if path == "/signs":
+                    predictor = get_landmark_predictor()
+                    self._send_json(
+                        200,
+                        {
+                            "engine": ENGINE_NAME,
+                            "asl_vocabulary": predictor.sequence_predictor.asl_vocabulary_summary(),
+                            "signs": get_supported_signs(),
+                        },
+                    )
+                    return
+                if path == "/wholebody/status":
+                    self._send_json(200, get_wholebody_engine().status())
+                    return
+                if path == "/wholebody/metrics":
+                    self._send_json(200, get_wholebody_engine().runtime_metrics())
+                    return
+                if path == "/prediction-telemetry":
+                    self._send_json(200, get_prediction_telemetry().report(get_landmark_predictor()))
+                    return
+                self._send_json(404, {"error": "Not found"})
+            finally:
+                http_span.set_attribute("http.status_code", self._last_status)
+                telemetry.record_http_request("GET", path, self._last_status, round((time.perf_counter() - started_at) * 1000.0, 2))
 
     def do_POST(self):
         path = urlparse(self.path).path
         if path.startswith("/api/"):
             path = path[4:]
+        started_at = time.perf_counter()
+        self._last_status = 500
         acquired_slot = False
-        try:
-            if not self._authorized():
-                self._send_json(401, {"error": "Authentication required"})
-                return
-            acquired_slot = inference_slots.acquire(timeout=INFERENCE_ACQUIRE_TIMEOUT)
-            if not acquired_slot:
-                self._send_json(503, {"error": "AI service is busy"})
-                return
-            payload = self._read_json()
-            if path.startswith("/wholebody/") or path == "/predict-sequence-v2":
-                session_id = str(payload.get("session_id") or "")
-                if not session_id or len(session_id) > 128:
-                    self._send_json(400, {"error": "A valid session_id is required"})
+        parent_ctx = telemetry.extract_context(self.headers)
+        with telemetry.start_span(f"HTTP POST {path}", attributes={"http.method": "POST", "http.route": path}, parent_context=parent_ctx) as http_span:
+            try:
+                if not self._authorized():
+                    self._send_json(401, {"error": "Authentication required"})
                     return
-            if path == "/predict-landmarks":
-                landmarks = payload.get("landmarks")
-                if not landmarks:
-                    self._send_json(400, {"error": "Missing landmarks"})
+                acquired_slot = inference_slots.acquire(timeout=INFERENCE_ACQUIRE_TIMEOUT)
+                if not acquired_slot:
+                    self._send_json(503, {"error": "AI service is busy"})
                     return
-                self._send_json(200, enrich_prediction(get_landmark_predictor().predict(landmarks), payload))
-                return
+                payload = self._read_json()
+                if path.startswith("/wholebody/") or path == "/predict-sequence-v2":
+                    session_id = str(payload.get("session_id") or "")
+                    if not session_id or len(session_id) > 128:
+                        self._send_json(400, {"error": "A valid session_id is required"})
+                        return
+                if path == "/predict-landmarks":
+                    landmarks = payload.get("landmarks")
+                    if not landmarks:
+                        self._send_json(400, {"error": "Missing landmarks"})
+                        return
+                    with telemetry.start_span("ai.inference", attributes={"endpoint": path}) as inf_span:
+                        predictor = get_landmark_predictor()
+                        prediction = enrich_prediction(predictor.predict(landmarks), payload)
+                        inf_span.set_attribute("model.device", str(getattr(predictor.sequence_predictor, "device", "cpu")))
+                        inf_span.set_attribute("prediction.label", prediction.get("label"))
+                        inf_span.set_attribute("prediction.confidence", prediction.get("confidence"))
+                        inf_span.set_attribute("prediction.uncertain", bool(prediction.get("is_uncertain")))
+                        inf_span.set_attribute("prediction.selected_model", prediction.get("selected_model") or prediction.get("source"))
+                    self._send_json(200, prediction)
+                    return
 
-            if path == "/predict-sequence":
-                frames = payload.get("frames") or []
-                if not frames:
-                    self._send_json(400, {"error": "Missing frames"})
+                if path == "/predict-sequence":
+                    frames = payload.get("frames") or []
+                    if not frames:
+                        self._send_json(400, {"error": "Missing frames"})
+                        return
+                    with telemetry.start_span("ai.inference", attributes={"endpoint": path, "sequence.frames": len(frames)}) as inf_span:
+                        predictor = get_landmark_predictor()
+                        prediction = enrich_prediction(predictor.predict_sequence(frames, payload), payload)
+                        inf_span.set_attribute("model.device", str(getattr(predictor.sequence_predictor, "device", "cpu")))
+                        inf_span.set_attribute("prediction.label", prediction.get("label"))
+                        inf_span.set_attribute("prediction.confidence", prediction.get("confidence"))
+                        inf_span.set_attribute("prediction.uncertain", bool(prediction.get("is_uncertain")))
+                        inf_span.set_attribute("prediction.selected_model", prediction.get("selected_model") or prediction.get("source"))
+                    self._send_json(200, prediction)
                     return
-                self._send_json(200, enrich_prediction(get_landmark_predictor().predict_sequence(frames, payload), payload))
-                return
 
-            if path == "/wholebody/frame":
-                image_base64 = payload.get("image")
-                if not image_base64:
-                    self._send_json(400, {"error": "Missing image"})
+                if path == "/wholebody/frame":
+                    image_base64 = payload.get("image")
+                    if not image_base64:
+                        self._send_json(400, {"error": "Missing image"})
+                        return
+                    with telemetry.start_span("ai.landmark_extraction", attributes={"endpoint": path}):
+                        result = get_wholebody_engine().process_base64(
+                            image_base64,
+                            session_id=str(payload.get("session_id") or ""),
+                            timestamp=payload.get("timestamp"),
+                            include_landmarks=payload.get("include_landmarks", False) is True,
+                            person_id=payload.get("person_id"),
+                            lock_person=bool(payload.get("lock_person")),
+                        )
+                    if payload.get("predict"):
+                        frames, person_id = get_wholebody_engine().sequence_frames(
+                            result["session_id"],
+                            payload.get("person_id") or result.get("active_person_id"),
+                        )
+                        if frames:
+                            with telemetry.start_span("ai.inference", attributes={"endpoint": path, "sequence.frames": len(frames)}) as inf_span:
+                                predictor = get_landmark_predictor()
+                                prediction = enrich_prediction(predictor.predict_sequence(frames, payload), payload)
+                                inf_span.set_attribute("model.device", str(getattr(predictor.sequence_predictor, "device", "cpu")))
+                                inf_span.set_attribute("prediction.label", prediction.get("label"))
+                                inf_span.set_attribute("prediction.uncertain", bool(prediction.get("is_uncertain")))
+                            prediction["person_id"] = person_id
+                            result["prediction"] = prediction
+                    self._send_json(200, result)
                     return
-                result = get_wholebody_engine().process_base64(
-                    image_base64,
-                    session_id=str(payload.get("session_id") or ""),
-                    timestamp=payload.get("timestamp"),
-                    include_landmarks=payload.get("include_landmarks", False) is True,
-                    person_id=payload.get("person_id"),
-                    lock_person=bool(payload.get("lock_person")),
-                )
-                if payload.get("predict"):
-                    frames, person_id = get_wholebody_engine().sequence_frames(
-                        result["session_id"],
-                        payload.get("person_id") or result.get("active_person_id"),
+
+                if path == "/predict-sequence-v2":
+                    session_id = str(payload.get("session_id") or "")
+                    frames, person_id = get_wholebody_engine().sequence_frames(session_id, payload.get("person_id"))
+                    if not frames:
+                        self._send_json(400, {"error": "No tracked sequence for this session/person"})
+                        return
+                    with telemetry.start_span("ai.inference", attributes={"endpoint": path, "sequence.frames": len(frames)}) as inf_span:
+                        predictor = get_landmark_predictor()
+                        prediction = enrich_prediction(predictor.predict_sequence(frames, payload), payload)
+                        inf_span.set_attribute("model.device", str(getattr(predictor.sequence_predictor, "device", "cpu")))
+                        inf_span.set_attribute("prediction.label", prediction.get("label"))
+                        inf_span.set_attribute("prediction.uncertain", bool(prediction.get("is_uncertain")))
+                    prediction["session_id"] = session_id
+                    prediction["person_id"] = person_id
+                    prediction["tracking_source"] = "wholebody_active_signer"
+                    prediction["sequence_frame_count"] = len(frames)
+                    self._send_json(200, prediction)
+                    return
+
+                if path == "/wholebody/session/clear":
+                    session_id = str(payload.get("session_id") or "")
+                    self._send_json(200, {"session_id": session_id, "cleared": get_wholebody_engine().clear_session(session_id)})
+                    return
+
+                if path == "/predict-image":
+                    image_base64 = payload.get("image")
+                    if not image_base64:
+                        self._send_json(400, {"error": "Missing image"})
+                        return
+                    with telemetry.start_span("ai.inference", attributes={"endpoint": path}) as inf_span:
+                        img_predictor = get_image_predictor()
+                        prediction = img_predictor.predict_base64(image_base64)
+                        inf_span.set_attribute("model.device", str(getattr(img_predictor, "device", "cpu")))
+                        inf_span.set_attribute("prediction.label", prediction.get("label"))
+                        inf_span.set_attribute("prediction.confidence", prediction.get("confidence"))
+                    self._send_json(200, prediction)
+                    return
+
+                if path == "/sentence":
+                    self._send_json(
+                        200,
+                        {"sentence": sentence_from_labels(payload.get("labels", []), payload.get("output_language", "English"))},
                     )
-                    if frames:
-                        prediction = enrich_prediction(get_landmark_predictor().predict_sequence(frames, payload), payload)
-                        prediction["person_id"] = person_id
-                        result["prediction"] = prediction
-                self._send_json(200, result)
-                return
-
-            if path == "/predict-sequence-v2":
-                session_id = str(payload.get("session_id") or "")
-                frames, person_id = get_wholebody_engine().sequence_frames(session_id, payload.get("person_id"))
-                if not frames:
-                    self._send_json(400, {"error": "No tracked sequence for this session/person"})
                     return
-                prediction = enrich_prediction(get_landmark_predictor().predict_sequence(frames, payload), payload)
-                prediction["session_id"] = session_id
-                prediction["person_id"] = person_id
-                prediction["tracking_source"] = "wholebody_active_signer"
-                prediction["sequence_frame_count"] = len(frames)
-                self._send_json(200, prediction)
-                return
 
-            if path == "/wholebody/session/clear":
-                session_id = str(payload.get("session_id") or "")
-                self._send_json(200, {"session_id": session_id, "cleared": get_wholebody_engine().clear_session(session_id)})
-                return
-
-            if path == "/predict-image":
-                image_base64 = payload.get("image")
-                if not image_base64:
-                    self._send_json(400, {"error": "Missing image"})
-                    return
-                self._send_json(200, get_image_predictor().predict_base64(image_base64))
-                return
-
-            if path == "/sentence":
-                self._send_json(
-                    200,
-                    {"sentence": sentence_from_labels(payload.get("labels", []), payload.get("output_language", "English"))},
-                )
-                return
-
-            self._send_json(404, {"error": "Not found"})
-        except (ValueError, json.JSONDecodeError):
-            self._send_json(400, {"error": "Invalid request"})
-        except Exception:
-            print("AI request failed", file=sys.stderr)
-            self._send_json(500, {"error": "Internal AI service error"})
-        finally:
-            if acquired_slot:
-                inference_slots.release()
+                self._send_json(404, {"error": "Not found"})
+            except (ValueError, json.JSONDecodeError):
+                self._send_json(400, {"error": "Invalid request"})
+            except Exception:
+                print("AI request failed", file=sys.stderr)
+                self._send_json(500, {"error": "Internal AI service error"})
+            finally:
+                if acquired_slot:
+                    inference_slots.release()
+                http_span.set_attribute("http.status_code", self._last_status)
+                telemetry.record_http_request("POST", path, self._last_status, round((time.perf_counter() - started_at) * 1000.0, 2))
 
 
 def run():

@@ -18,6 +18,16 @@ from torchvision import models, transforms
 from torchvision.models import ResNet18_Weights
 
 try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None
+
+try:
+    import signova_rust_engine as _RUST_ENGINE
+except ImportError:
+    _RUST_ENGINE = None
+
+try:
     from Models.Utils.Ladmark import LandmarkMLPPredictor
     from Models.multimodal_features import (
         BODY_FEATURE_SIZE,
@@ -88,7 +98,7 @@ DEFAULT_ASL_TOP300_SEQUENCE_MODEL_PATH = active_model_checkpoint("asl_top300", "
 DEFAULT_ASL_TOP500_SEQUENCE_MODEL_PATH = active_model_checkpoint("asl_top500", "signova_asl_transformer_top500_clean_trainval_v2.pt")
 DEFAULT_ALPHABET_SEQUENCE_MODEL_PATH = active_model_checkpoint("alphabet", "signova_alphabet_transformer.pt")
 DEFAULT_ISL_GLOSSES_CSV = AI_SERVICE_DIR / "Data" / "ISL_CSLRT_Corpus" / "ISL_CSLRT_Corpus" / "corpus_csv_files" / "ISL Corpus sign glosses.csv"
-ENGINE_NAME = "Signova AI Synapse Engine"
+ENGINE_NAME = "Signova Engine"
 
 HINDI_TRANSLATIONS = {
     "angry": "Gussa.",
@@ -357,6 +367,9 @@ def landmark_quality(landmarks):
 def smooth_feature_vectors(vectors, alpha=0.62):
     if not vectors:
         return vectors
+    if _RUST_ENGINE is not None:
+        raw_rows = [[float(x) for x in (v.tolist() if hasattr(v, "tolist") else v)] for v in vectors]
+        return [np.asarray(row, dtype=np.float32) for row in _RUST_ENGINE.smooth_feature_vectors(raw_rows, float(alpha))]
 
     smoothed = []
     previous = None
@@ -474,6 +487,9 @@ def sequence_tracking_quality(vectors):
             "motion": 0.0,
             "tips": ["Show your hand clearly inside the camera frame."],
         }
+    if _RUST_ENGINE is not None:
+        raw_rows = [[float(x) for x in (v.tolist() if hasattr(v, "tolist") else v)] for v in vectors]
+        return _RUST_ENGINE.sequence_tracking_quality(raw_rows)
 
     centers = []
     areas = []
@@ -616,6 +632,9 @@ class SequenceSignPredictor:
             self.model_path = transformer_model_path
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model = None
+        self.ort_session = None
+        self.ort_input_name = "landmarks"
+        self.ort_provider = None
         self.classes = []
         self.sequence_length = 40
         self.feature_size = 126
@@ -626,6 +645,29 @@ class SequenceSignPredictor:
         self.metrics = {}
         self.warmup_ms = None
         self._load()
+
+    def _try_init_onnx(self):
+        use_onnx = os.getenv("SIGNOVA_USE_ONNX", "true").strip().lower() not in {"0", "false", "no"}
+        if not use_onnx or ort is None or self.model_type == "multimodal_fusion_transformer":
+            return
+        onnx_path = self.model_path.with_suffix(".onnx")
+        if not onnx_path.is_file():
+            return
+        try:
+            available = set(ort.get_available_providers())
+            preferred = [
+                provider
+                for provider in ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider")
+                if provider in available
+            ] or ["CPUExecutionProvider"]
+            opts = ort.SessionOptions()
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            self.ort_session = ort.InferenceSession(str(onnx_path), sess_options=opts, providers=preferred)
+            self.ort_input_name = self.ort_session.get_inputs()[0].name
+            self.ort_provider = (self.ort_session.get_providers() or ["CPUExecutionProvider"])[0]
+        except Exception:
+            self.ort_session = None
+            self.ort_provider = None
 
     def _load(self):
         if not self.model_path.is_file():
@@ -673,19 +715,24 @@ class SequenceSignPredictor:
             ).to(self.device)
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.eval()
+        self._try_init_onnx()
         self._warmup()
 
     def _warmup(self):
-        if self.model is None:
+        if self.model is None and self.ort_session is None:
             return
         started = time.perf_counter()
-        sample = torch.zeros((1, self.sequence_length, self.feature_size), dtype=torch.float32, device=self.device)
-        with torch.inference_mode():
-            self.model(sample)
+        if self.ort_session is not None:
+            sample_np = np.zeros((1, self.sequence_length, self.feature_size), dtype=np.float32)
+            self.ort_session.run(None, {self.ort_input_name: sample_np})
+        else:
+            sample = torch.zeros((1, self.sequence_length, self.feature_size), dtype=torch.float32, device=self.device)
+            with torch.inference_mode():
+                self.model(sample)
         self.warmup_ms = round((time.perf_counter() - started) * 1000.0, 2)
 
     def available(self):
-        return self.model is not None
+        return self.model is not None or self.ort_session is not None
 
     def _load_metrics_sidecar(self, checkpoint):
         metrics_path = self.model_path.with_suffix(".metrics.json")
@@ -732,7 +779,7 @@ class SequenceSignPredictor:
         return frame_to_feature_vector(frame, self.feature_size, feature_normalization=self.feature_normalization)
 
     def predict(self, frames):
-        if self.model is None:
+        if self.model is None and self.ort_session is None:
             return None
         vectors = [self._frame_to_vector(frame) for frame in frames if frame]
         if not vectors:
@@ -740,11 +787,18 @@ class SequenceSignPredictor:
         vectors = smooth_feature_vectors(vectors)
         tracking = sequence_tracking_quality(vectors)
         sequence = normalize_sequence(vectors, sequence_length=self.sequence_length, feature_size=self.feature_size)
-        tensor = torch.from_numpy(sequence).float().unsqueeze(0).to(self.device)
-        with torch.no_grad():
-            auxiliary = self.model.forward_with_auxiliary(tensor) if self.model_type == "multimodal_fusion_transformer" else None
-            logits = auxiliary["logits"] if auxiliary else self.model(tensor)
+        auxiliary = None
+        if self.ort_session is not None:
+            ort_input = np.expand_dims(sequence.astype(np.float32, copy=False), axis=0)
+            logits_np = self.ort_session.run(None, {self.ort_input_name: ort_input})[0]
+            logits = torch.from_numpy(logits_np)
             probabilities = torch.softmax(logits, dim=1)[0]
+        else:
+            tensor = torch.from_numpy(sequence).float().unsqueeze(0).to(self.device)
+            with torch.inference_mode():
+                auxiliary = self.model.forward_with_auxiliary(tensor) if self.model_type == "multimodal_fusion_transformer" else None
+                logits = auxiliary["logits"] if auxiliary else self.model(tensor)
+                probabilities = torch.softmax(logits, dim=1)[0]
         top_values, top_indices = torch.topk(probabilities, k=min(3, len(self.classes)))
         confidence = top_values[0]
         index = top_indices[0]
@@ -821,6 +875,8 @@ class MultiSequencePredictor:
                 "classes": len(model.classes),
                 "path": model.model_path.name,
                 "type": model.model_type,
+                "runtime": "onnxruntime" if model.ort_session is not None else "pytorch",
+                "provider": model.ort_provider or str(model.device),
                 "feature_normalization": model.feature_normalization,
                 "warmup_ms": model.warmup_ms,
                 "metrics": model.metric_summary(),
@@ -1339,7 +1395,7 @@ class ASLImagePredictor:
         if not self.classes:
             raise RuntimeError("Model checkpoint is missing class labels.")
 
-        self.model = models.resnet18(weights=ResNet18_Weights.DEFAULT)
+        self.model = models.resnet18(weights=None)
         self.model.fc = nn.Linear(self.model.fc.in_features, len(self.classes))
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.to(self.device)

@@ -5,6 +5,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+try:
+    import signova_rust_engine as _RUST_ENGINE
+except ImportError:
+    _RUST_ENGINE = None
+
 
 DEFAULT_SEQUENCE_LENGTH = 40
 DEFAULT_FEATURE_SIZE = 126
@@ -24,6 +29,16 @@ def save_json(path, payload):
 
 
 def normalize_sequence(sequence, sequence_length=DEFAULT_SEQUENCE_LENGTH, feature_size=DEFAULT_FEATURE_SIZE):
+    if _RUST_ENGINE is not None:
+        raw_rows = [
+            [float(x) for x in (row.tolist() if hasattr(row, "tolist") else row)]
+            for row in (sequence if isinstance(sequence, (list, tuple, np.ndarray)) else [sequence])
+        ]
+        if raw_rows:
+            return np.asarray(
+                _RUST_ENGINE.normalize_sequence(raw_rows, int(sequence_length), int(feature_size)),
+                dtype=np.float32,
+            )
     frames = np.asarray(sequence, dtype=np.float32)
     if frames.ndim == 1:
         frames = frames.reshape(1, -1)

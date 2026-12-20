@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { callAi, readJson, sendJson } = require('../services/aiClient');
 const { verifyFirebaseRequest } = require('../services/firebaseAdmin');
-const { enforceRateLimit, statusForError } = require('../services/requestSecurity');
+const { enforceRateLimitDistributed, statusForError } = require('../services/requestSecurity');
 
 function isLoopbackRequest(req) {
   const address = String(req.socket?.remoteAddress || '');
@@ -44,7 +44,7 @@ function scopedSessionId(uid, requestedSessionId) {
 async function handleTranslate(req, res, path) {
   try {
     const token = await verifyAiRequest(req);
-    enforceRateLimit(req, token.uid, {
+    await enforceRateLimitDistributed(req, token.uid, {
       scope: 'ai-inference',
       maximum: Number(process.env.SIGNOVA_AI_REQUESTS_PER_MINUTE || 90),
     });
@@ -52,7 +52,7 @@ async function handleTranslate(req, res, path) {
     payload.session_id = scopedSessionId(token.uid, payload.session_id || payload.sessionId);
     payload.include_landmarks = payload.include_landmarks === true;
     const targetPath = path.replace('/api', '');
-    const result = await callAi(targetPath, payload, req.signovaRequestId);
+    const result = await callAi(targetPath, payload, req.signovaRequestId, req.signovaTrace);
     sendJson(res, result.statusCode, result.data);
   } catch (error) {
     if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));
@@ -63,12 +63,12 @@ async function handleTranslate(req, res, path) {
 async function handleSentence(req, res) {
   try {
     const token = await verifyAiRequest(req);
-    enforceRateLimit(req, token.uid, {
+    await enforceRateLimitDistributed(req, token.uid, {
       scope: 'ai-sentence',
       maximum: Number(process.env.SIGNOVA_SENTENCE_REQUESTS_PER_MINUTE || 60),
     });
     const payload = await readJson(req);
-    const result = await callAi('/sentence', payload, req.signovaRequestId);
+    const result = await callAi('/sentence', payload, req.signovaRequestId, req.signovaTrace);
     sendJson(res, result.statusCode, result.data);
   } catch (error) {
     if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));

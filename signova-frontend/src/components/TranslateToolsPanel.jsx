@@ -16,7 +16,7 @@ export default function TranslateToolsPanel({
     <>
       <section className="toolSummary">
         <div>
-          <span>Synapse Engine</span>
+          <span>Signova Engine</span>
           <strong>{synapseEnabled ? 'Active for signs' : 'Off for normal video'}</strong>
         </div>
         <button type="button" onClick={() => updateSynapseEnabled((enabled) => !enabled)}>

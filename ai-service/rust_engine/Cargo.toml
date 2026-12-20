@@ -1,0 +1,12 @@
+[package]
+name = "signova_rust_engine"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance Rust + PyO3 preprocessing engine for Signova AI."
+
+[lib]
+name = "signova_rust_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }

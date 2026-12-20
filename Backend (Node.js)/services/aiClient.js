@@ -27,6 +27,12 @@ function resolveCorsOrigin(req) {
   if (origin === 'null' && process.env.NODE_ENV !== 'production' && isLoopbackRequest) {
     return origin;
   }
+  if (
+    process.env.SIGNOVA_ALLOW_CLOUDFLARE_ORIGINS === 'true'
+    && /^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|pages\.dev)$/i.test(origin)
+  ) {
+    return origin;
+  }
   return ALLOWED_ORIGINS.includes(origin) ? origin : null;
 }
 
@@ -128,19 +134,29 @@ async function readAiResponse(response) {
   }
 }
 
-async function callAi(path, payload, requestId = '') {
+const { recordAiCall } = require('./logger');
+
+async function callAi(path, payload, requestId = '', traceContext = null) {
+  const startedAt = Date.now();
   const headers = aiHeaders({
     'Content-Type': 'application/json',
     ...(requestId ? { 'X-Request-Id': requestId } : {}),
+    ...(traceContext?.traceparent ? { traceparent: traceContext.traceparent } : {}),
   });
-  const response = await fetch(`${AI_BASE_URL}${path}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-  });
-  const data = await readAiResponse(response);
-  return { statusCode: response.status, data };
+  try {
+    const response = await fetch(`${AI_BASE_URL}${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    const data = await readAiResponse(response);
+    recordAiCall(Date.now() - startedAt, response.status, traceContext || {});
+    return { statusCode: response.status, data };
+  } catch (error) {
+    recordAiCall(Date.now() - startedAt, 0, traceContext || {});
+    throw error;
+  }
 }
 
 async function health() {

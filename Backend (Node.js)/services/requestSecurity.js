@@ -1,10 +1,19 @@
 const crypto = require('crypto');
+const { isRedisConfigured, redisIncrWindow } = require('./redisClient');
 
 const buckets = new Map();
 const MAX_BUCKETS = Number(process.env.SIGNOVA_RATE_LIMIT_MAX_BUCKETS || 20_000);
 
+function resolveClientIp(req) {
+  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
+  if (cfIp) return cfIp;
+  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  if (forwarded) return forwarded;
+  return req.socket?.remoteAddress || 'unknown';
+}
+
 function clientKey(req, identity = 'anonymous') {
-  const remoteAddress = req.socket?.remoteAddress || 'unknown';
+  const remoteAddress = resolveClientIp(req);
   return crypto.createHash('sha256')
     .update(`${identity}:${remoteAddress}`)
     .digest('hex');
@@ -47,7 +56,28 @@ function statusForError(error) {
   return 500;
 }
 
+async function enforceRateLimitDistributed(req, identity, options = {}) {
+  if (isRedisConfigured()) {
+    const windowSeconds = Math.max(1, Math.ceil((options.windowMs || 60_000) / 1000));
+    const maximum = options.maximum || 60;
+    const key = `rl:${options.scope || 'api'}:${clientKey(req, identity)}`;
+    const count = await redisIncrWindow(key, windowSeconds);
+    if (count !== null) {
+      if (count > maximum) {
+        const error = new Error('Too many requests. Try again shortly.');
+        error.statusCode = 429;
+        error.retryAfterSeconds = windowSeconds;
+        throw error;
+      }
+      return;
+    }
+  }
+  enforceRateLimit(req, identity, options);
+}
+
 module.exports = {
   enforceRateLimit,
+  enforceRateLimitDistributed,
+  resolveClientIp,
   statusForError,
 };

@@ -1,4 +1,11 @@
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
   ai-service:
     build:
       context: .
@@ -6,5 +13,13 @@ services:
     environment:
       SIGNOVA_AI_HOST: 0.0.0.0
       SIGNOVA_AI_PORT: 8000
+      SIGNOVA_AI_SERVICE_TOKEN: ${SIGNOVA_AI_SERVICE_TOKEN:-signova-local-dev-token}
+      SIGNOVA_USE_ONNX: "true"
+      SIGNOVA_MAX_CONCURRENT_INFERENCES: "2"
+      SIGNOVA_INFERENCE_ACQUIRE_TIMEOUT: "2.0"
+      REDIS_URL: redis://redis:6379
     ports:
       - "8000:8000"
+    depends_on:
+      - redis
+    restart: unless-stopped
