@@ -7,6 +7,7 @@ import {
   publishIceCandidate,
   setCallRoomStatus,
   watchCallRoom,
+  watchIceCandidates,
   watchIncomingCalls,
 } from '../services/callSignaling';
 import { summarizeCallStats } from '../features/calls/callQuality';
@@ -433,6 +434,15 @@ export default function useCallsManager({
       caller,
       onLocalCandidate: (candidate) => publishIceCandidate(firestoreDb, roomId, localUid, candidate),
       onLocalCandidateError: () => setCallStatus('ICE signaling interrupted'),
+      subscribeRemoteCandidates: (onCandidate, onError) => watchIceCandidates(
+        firestoreDb,
+        roomId,
+        remoteUid,
+        onCandidate,
+        onError,
+      ),
+      onCandidateSubscriptionError: () => setCallStatus('ICE candidate sync interrupted'),
+      onRemoteCandidateError: () => undefined,
       onRemoteStream: (remoteStream) => {
         remoteStreamRef.current = remoteStream;
         const trackKinds = getLiveMediaTrackKinds(remoteStream);
