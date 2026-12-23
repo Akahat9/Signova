@@ -18,8 +18,13 @@ yarn-error.log*
 *.p12
 *.pfx
 *serviceAccount*.json
+*adminsdk*.json
+*firebase*key*.json
 *credential*.json
 *secret*.json
+
+# Rust build artifacts
+ai-service/rust_engine/target/
 
 # Local tooling state
 .venv/
