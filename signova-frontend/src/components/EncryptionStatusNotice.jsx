@@ -5,20 +5,22 @@ export default function EncryptionStatusNotice({ capability }) {
     && Boolean(capability.protocol)
     && Number(capability.verifiedDevices) > 0;
 
+  if (active) {
+    return null;
+  }
+
   return (
-    <details className={`encryptionStatusNotice ${active ? 'encryptionStatusActive' : 'encryptionStatusUnavailable'}`}>
-      <summary aria-label={active ? 'End-to-end encryption active' : 'End-to-end encryption unavailable'}>
-        <span className="encryptionStatusIcon" aria-hidden="true">{active ? '✓' : '!'}</span>
-        <span>{active ? 'E2EE active' : 'E2EE unavailable'}</span>
+    <details className="encryptionStatusNotice encryptionStatusUnavailable">
+      <summary aria-label="End-to-end encryption unavailable">
+        <span className="encryptionStatusIcon" aria-hidden="true">!</span>
+        <span>E2EE unavailable</span>
       </summary>
       <div className="encryptionStatusPopover" role="status">
-        <strong>{active ? 'End-to-end encryption is active' : 'End-to-end encryption is not active'}</strong>
+        <strong>End-to-end encryption is not active</strong>
         <p>
-          {active
-            ? `${capability.protocol} protects this conversation across ${capability.verifiedDevices} verified device${capability.verifiedDevices === 1 ? '' : 's'}.`
-            : capability?.reason || 'Messages are not currently protected by verified end-to-end encryption.'}
+          {capability?.reason || 'Messages are not currently protected by verified end-to-end encryption.'}
         </p>
-        <small>{active ? 'Only verified participants can decrypt messages.' : 'Avoid sharing highly sensitive information in this preview.'}</small>
+        <small>Avoid sharing highly sensitive information in this preview.</small>
       </div>
     </details>
   );

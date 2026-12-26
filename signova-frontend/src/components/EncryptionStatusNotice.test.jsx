@@ -13,13 +13,14 @@ test('shows unavailable unless protocol and verified devices are present', () =>
   expect(screen.getByText('End-to-end encryption is not active')).toBeInTheDocument();
 });
 
-test('shows active only for a verified E2EE session', () => {
-  render(<EncryptionStatusNotice capability={{
+test('hides badge when E2EE is active for a verified session', () => {
+  const { container } = render(<EncryptionStatusNotice capability={{
     available: true,
     protocol: 'MLS 1.0',
     verifiedDevices: 2,
   }} />);
 
-  expect(screen.getByText('E2EE active')).toBeInTheDocument();
-  expect(screen.getByText(/MLS 1.0 protects this conversation/i)).toBeInTheDocument();
+  expect(container).toBeEmptyDOMElement();
+  expect(screen.queryByText('E2EE active')).not.toBeInTheDocument();
+  expect(screen.queryByText('E2EE unavailable')).not.toBeInTheDocument();
 });

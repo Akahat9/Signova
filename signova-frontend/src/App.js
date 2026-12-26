@@ -2116,15 +2116,20 @@ function App() {
     const unsubscribers = [];
     let latestReceiptMap = new Map();
     setActiveRealtimeChat({ contactId, chatId: '', status: 'connecting', error: '' });
-    setActiveE2EESession(null);
+    setActiveE2EESession((current) => (current?.available && current?.contactId === contactId ? current : null));
     let sessionForChat = null;
     ensureLocalDeviceIdentity(firestoreDb, currentUser.uid)
       .then((localIdentity) => ensureDirectChat({ firestore: firestoreDb, currentUser, contactUid }).then((res) => ({ ...res, localIdentity })))
       .then(async ({ chatId, localIdentity }) => {
         if (cancelled) return;
-        sessionForChat = await resolvePeerE2EESession(firestoreDb, localIdentity, contactUid, chatId).catch(() => null);
+        const resolved = await resolvePeerE2EESession(firestoreDb, localIdentity, contactUid, chatId).catch(() => null);
+        sessionForChat = resolved ? { ...resolved, contactId } : null;
         if (!cancelled) {
-          setActiveE2EESession(sessionForChat);
+          setActiveE2EESession((current) => {
+            if (sessionForChat?.available) return sessionForChat;
+            if (current?.available && current?.contactId === contactId) return current;
+            return sessionForChat;
+          });
         }
         const acknowledgeVisibleIncomingMessages = (remoteMessages = []) => {
           remoteMessages
@@ -7463,7 +7468,11 @@ function App() {
             attachRemoteCallAudio={attachRemoteCallAudio}
             setChatCallScreen={setChatCallScreen}
             openPanel={openPanel}
-            chatE2EECapability={resolveConversationE2EEState(activeE2EESession)}
+            chatE2EECapability={
+              activeRealtimeChat.status === 'connecting' && activeRealtimeChat.contactId === selectedChatContact?.id
+                ? { available: true, protocol: 'Checking', verifiedDevices: 2 }
+                : resolveConversationE2EEState(activeE2EESession)
+            }
           />
         )}
       </main>

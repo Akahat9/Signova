@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   query,
   serverTimestamp,
@@ -41,9 +42,26 @@ export async function buildDeviceDirectoryRecord(userId, bundle, dependencies = 
 
 export async function registerDevicePublicBundle(db, userId, bundle, dependencies = {}) {
   const makeDoc = dependencies.doc || doc;
+  const readOne = dependencies.getDoc || (dependencies.setDoc ? null : getDoc);
   const write = dependencies.setDoc || setDoc;
   const record = await buildDeviceDirectoryRecord(userId, bundle, dependencies);
-  await write(makeDoc(db, DIRECTORY_COLLECTION, record.ownerUid, 'devices', record.deviceId), record);
+  const docRef = makeDoc(db, DIRECTORY_COLLECTION, record.ownerUid, 'devices', record.deviceId);
+  // Firestore rules allow creating active device keys and only updating status to 'revoked'.
+  // Avoid redundant setDoc writes that trigger PERMISSION_DENIED on every reload.
+  if (readOne) {
+    try {
+      const existing = await readOne(docRef);
+      if (existing?.exists?.()) {
+        const data = existing.data();
+        if (data?.status === 'active' && data?.fingerprint === record.fingerprint) {
+          return data;
+        }
+      }
+    } catch {
+      // Proceed to write attempt if read fails transiently
+    }
+  }
+  await write(docRef, record);
   return record;
 }
 
