@@ -295,8 +295,19 @@ async def wholebody_frame(request: Request):
             return JSONResponse(status_code=400, content={"error": "Missing image"})
 
         def _run():
+            engine = get_wholebody_engine()
+            if not getattr(engine, "enabled", True):
+                return {
+                    "session_id": session_id,
+                    "enabled": False,
+                    "available": False,
+                    "status": "disabled",
+                    "people": [],
+                    "people_count": 0,
+                    "active_person_id": None,
+                }
             with telemetry.start_span("ai.landmark_extraction", attributes={"endpoint": "/wholebody/frame"}):
-                result = get_wholebody_engine().process_base64(
+                result = engine.process_base64(
                     image_base64,
                     session_id=session_id,
                     timestamp=payload.get("timestamp"),
