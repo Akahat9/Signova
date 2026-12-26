@@ -2235,3 +2235,102 @@ body.signovaLearnPage .snvLearnScroll {
     white-space: nowrap;
   }
 }
+
+/* Fluid desktop window resizing (macOS / Windows split-screen & compact widths) */
+.messengerShell .chatCategoryRow {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  gap: 6px !important;
+  padding-bottom: 2px !important;
+  padding-right: 12px !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.messengerShell .chatCategoryRow::-webkit-scrollbar {
+  display: none !important;
+}
+
+.messengerShell .chatCategoryRow > button {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+.messengerShell .chatListItem {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.messengerShell .chatListItem .contactMetaLine,
+.messengerShell .chatListItem small {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Medium / half-screen desktop windows (761px - 1080px): prevent sidebar collapse */
+@media (min-width: 761px) and (max-width: 1080px) {
+  .messengerShell.chatMode,
+  .messengerShell.chatMode.hasChatOpen,
+  .messengerShell.chatMode.noRightPane {
+    grid-template-columns: 64px minmax(250px, 300px) minmax(0, 1fr) !important;
+  }
+
+  .messengerShell.chatMode > .chatSidebar {
+    min-width: 250px !important;
+    max-width: 300px !important;
+    width: 100% !important;
+  }
+
+  .messengerShell.chatMode > .conversationPane {
+    min-width: 0 !important;
+  }
+}
+
+/* Narrow desktop windows (<= 760px): full-width chat cards, no half-width squish */
+@media (max-width: 760px) {
+  .messengerShell .chatList,
+  .messengerShell .conversationHistoryList {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 0 12px !important;
+  }
+
+  .messengerShell .chatListItem,
+  .messengerShell .conversationHistoryItem {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+    display: grid !important;
+    grid-template-columns: 46px minmax(0, 1fr) !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* Partner live translation highlight card in redesigned CallWorkspace right panel */
+.unifiedPartnerCaptionCard {
+  border: 1px solid rgba(14, 165, 233, 0.28) !important;
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.72), rgba(248, 252, 255, 0.96)) !important;
+}
+
+.unifiedPartnerCaptionCard strong {
+  color: #0369a1 !important;
+  font-size: 16px !important;
+  line-height: 1.3 !important;
+}
+
+.premiumDarkMode .unifiedPartnerCaptionCard {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: linear-gradient(135deg, rgba(12, 74, 110, 0.38), rgba(15, 23, 42, 0.72)) !important;
+}
+
+.premiumDarkMode .unifiedPartnerCaptionCard strong {
+  color: #7dd3fc !important;
+}
