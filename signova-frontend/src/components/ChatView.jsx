@@ -237,7 +237,9 @@ export default function ChatView(props) {
             </div>
           </button>
           <div className="headerActions">
-            <EncryptionStatusNotice capability={chatE2EECapability || conversationE2EE} />
+            {selectedChatContact?.id !== 'signova-ai' && (
+              <EncryptionStatusNotice capability={chatE2EECapability || conversationE2EE} />
+            )}
             {activeCallLog?.contactId === selectedChatContact?.id ? (
               <span className="chatHeaderCallStatus">
                 <b>{callExperience.includes('voice') ? 'Voice call' : 'Video call'}</b>

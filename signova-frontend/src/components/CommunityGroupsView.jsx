@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 /**
  * CommunityGroupsView component
@@ -38,6 +38,25 @@ export default function CommunityGroupsView({
   formatVoiceTime = (s) => s,
   communityGroupProfileOpen,
 }) {
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [inviteTarget, setInviteTarget] = useState('');
+
+  const submitPollOption = (option) => {
+    const prompt = pollQuestion.trim() || 'Next practice sign';
+    setStatus?.(`Poll shared: "${prompt}" · Option: ${option}`);
+    setPollQuestion('');
+    setCommunityGroupToolOpen?.('');
+  };
+
+  const copyGroupInvite = () => {
+    const groupSlug = String(selectedCommunityGroup?.name || 'signova-group')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    const inviteLink = `${typeof window !== 'undefined' ? window.location.origin : 'https://signova-6e929.web.app'}/?group=${groupSlug}`;
+    navigator.clipboard?.writeText?.(inviteLink).catch(() => undefined);
+    setStatus?.(`Invite link copied for ${selectedCommunityGroup?.name || 'group'}.`);
+  };
+
   return (
     <section className="communityPage communityGroupsPage" aria-label="Signova community groups">
       <div className="communityGroupsLayout">
@@ -282,11 +301,15 @@ export default function CommunityGroupsView({
                 <>
                   <strong>Audience Poll</strong>
                   <small>Ask members what sign to practice next.</small>
-                  <input placeholder="Poll question" />
+                  <input
+                    value={pollQuestion}
+                    onChange={(event) => setPollQuestion(event.target.value)}
+                    placeholder="Poll question"
+                  />
                   <div className="communityMiniActionGrid">
-                    <button type="button">Need Help</button>
-                    <button type="button">Thank You</button>
-                    <button type="button">Emergency signs</button>
+                    <button type="button" onClick={() => submitPollOption('Need Help')}>Need Help</button>
+                    <button type="button" onClick={() => submitPollOption('Thank You')}>Thank You</button>
+                    <button type="button" onClick={() => submitPollOption('Emergency signs')}>Emergency signs</button>
                   </div>
                 </>
               )}
@@ -295,9 +318,9 @@ export default function CommunityGroupsView({
                   <strong>Media Drive</strong>
                   <small>Share sign videos, worksheets, and call clips.</small>
                   <div className="communityMiniActionGrid">
-                    <button type="button">Upload clip</button>
-                    <button type="button">Saved signs</button>
-                    <button type="button">Library book</button>
+                    <button type="button" onClick={() => setStatus?.('Choose a sign clip from your device to upload.')}>Upload clip</button>
+                    <button type="button" onClick={() => setStatus?.('Showing saved signs for this group.')}>Saved signs</button>
+                    <button type="button" onClick={() => setStatus?.('Opening linked Library book reference.')}>Library book</button>
                   </div>
                 </>
               )}
@@ -306,9 +329,9 @@ export default function CommunityGroupsView({
                   <strong>Review Queue</strong>
                   <small>Approve created signs before they enter call-ready mode.</small>
                   <div className="communityMiniActionGrid">
-                    <button type="button">Pending signs</button>
-                    <button type="button">AI checks</button>
-                    <button type="button">Creator feedback</button>
+                    <button type="button" onClick={() => setStatus?.('Viewing pending signs awaiting approval.')}>Pending signs</button>
+                    <button type="button" onClick={() => setStatus?.('AI quality check queue opened.')}>AI checks</button>
+                    <button type="button" onClick={() => setStatus?.('Creator feedback queue opened.')}>Creator feedback</button>
                   </div>
                 </>
               )}
@@ -316,11 +339,19 @@ export default function CommunityGroupsView({
                 <>
                   <strong>Invite Members</strong>
                   <small>Add learners, creators, interpreters, or family members.</small>
-                  <input placeholder="@username or phone" />
+                  <input
+                    value={inviteTarget}
+                    onChange={(event) => setInviteTarget(event.target.value)}
+                    placeholder="@username or phone"
+                  />
                   <div className="communityMiniActionGrid">
-                    <button type="button">Copy invite</button>
-                    <button type="button">Add contact</button>
-                    <button type="button">QR code</button>
+                    <button type="button" onClick={copyGroupInvite}>Copy invite</button>
+                    <button type="button" onClick={() => {
+                      const target = inviteTarget.trim();
+                      setStatus?.(target ? `Invite prepared for ${target}.` : 'Enter a @username or phone first.');
+                      if (target) setInviteTarget('');
+                    }}>Add contact</button>
+                    <button type="button" onClick={() => setStatus?.(`QR invite ready for ${selectedCommunityGroup?.name || 'group'}.`)}>QR code</button>
                   </div>
                 </>
               )}

@@ -4101,7 +4101,8 @@ function App() {
       },
       privacy: {
         ...current.privacy,
-        showNumber: Boolean(profile.showNumber),
+        showNumber: Boolean(profile.showNumber ?? profile.showPhoneNumber),
+        showPhoneNumber: Boolean(profile.showPhoneNumber ?? profile.showNumber),
       },
     }));
     setCommunityProfile((current) => ({
@@ -5052,7 +5053,7 @@ function App() {
       username: data.username || '',
       avatarChoice: 'signova',
       showUsername: true,
-      showNumber: Boolean(phone.fullNumber || data.number),
+      showNumber: Boolean(data.showNumber),
     });
     setContactFormError('');
     setContactModalOpen(true);
@@ -5166,7 +5167,7 @@ function App() {
       username: usernameCheck.username,
       avatarChoice: contactForm.avatarChoice,
       showUsername: contactForm.showUsername,
-      showNumber: Boolean((contactForm.showNumber || contactForm.number) && phone.fullNumber),
+      showNumber: Boolean(contactForm.showNumber && phone.fullNumber),
       createdAt: Date.now(),
     });
     setContacts((items) => {
