@@ -491,7 +491,11 @@ export default function CallWorkspace({
                 {!remoteMediaState.translation && <span><b>Translation off</b>{selectedChatContact?.name || 'Partner'} paused translation</span>}
               </div>
             )}
-            <div className={`unifiedTranslationCaption ${callControlsVisible || chatCallMoreOpen ? 'captionAboveCallControls' : 'captionAtVideoBottom'}`} aria-live="polite"><span>Live translation <b>{activeCallLanguage}</b></span><strong>{chatCallScreen === 'voice' ? remoteCaption : liveSign?.phrase || 'Waiting for signs'}</strong><small>{currentSignReference ? `${currentSignReference} · ${activeCallBook}` : `${activeCallBook} · ${captionChannelStatus}`}</small></div>
+            <div className={`unifiedTranslationCaption ${callControlsVisible || chatCallMoreOpen ? 'captionAboveCallControls' : 'captionAtVideoBottom'}`} aria-live="polite">
+              <span>{remoteCaption && remoteCaption !== 'Waiting for remote caption' ? `${selectedChatContact?.name || 'Partner'} · ` : 'Live translation '}<b>{activeCallLanguage}</b></span>
+              <strong>{remoteCaption && remoteCaption !== 'Waiting for remote caption' ? remoteCaption : (chatCallScreen === 'voice' ? 'Waiting for partner signs' : (liveSign?.phrase ? `Sending: ${liveSign.phrase}` : 'Waiting for partner signs'))}</strong>
+              <small>{currentSignReference ? `${currentSignReference} · ${activeCallBook}` : `${activeCallBook} · ${captionChannelStatus}`}</small>
+            </div>
           </div>
           <div className={`unifiedCallControls unifiedGlassCallControls ${callControlsVisible || chatCallMoreOpen ? 'visibleUnifiedCallControls' : 'hiddenUnifiedCallControls'}`} aria-label="Call controls" onMouseEnter={() => revealCallControls(true)} onMouseLeave={() => revealCallControls()} onFocus={() => revealCallControls(true)}>
             <button type="button" className={`unifiedTranslationCallControl ${synapseEnabled ? 'activeUnifiedCallControl' : 'inactiveUnifiedCallControl'}`} onClick={toggleCallTranslation} title={synapseEnabled ? 'Pause live translation' : 'Resume live translation'} aria-pressed={synapseEnabled}><RailIcon type="translate" /><span>Translate</span><small>{synapseEnabled ? 'On' : 'Paused'}</small></button>
@@ -642,22 +646,42 @@ export default function CallWorkspace({
             </section>
           ) : (
             <>
-              <section><span>Sign accuracy</span><strong>{formatConfidence(liveSign?.confidence || 0)}</strong><div className="unifiedAccuracyBar"><i style={{ width: `${callConfidencePercent}%` }} /></div><div className="unifiedAccuracyMetrics"><span><b>{formatConfidence(liveSign?.qualityScore || 0)}</b>Hand</span><span><b>{formatConfidence(liveSign?.stability || 0)}</b>Stable</span><span><b>{liveSign?.sequenceLength || 0}/{TEMPORAL_BUFFER_SIZE}</b>Sequence</span></div></section>
+              <section className="unifiedPartnerCaptionCard">
+                <span>{selectedChatContact?.name || 'Partner'} translation</span>
+                <strong>{remoteCaption && remoteCaption !== 'Waiting for remote caption' ? remoteCaption : 'Waiting for partner signs'}</strong>
+                <small>{captionChannelStatus}</small>
+              </section>
+              <section>
+                <span>Your sign accuracy</span>
+                <strong>{formatConfidence(liveSign?.confidence || 0)}</strong>
+                <div className="unifiedAccuracyBar"><i style={{ width: `${callConfidencePercent}%` }} /></div>
+                <div className="unifiedAccuracyMetrics">
+                  <span><b>{formatConfidence(liveSign?.qualityScore || 0)}</b>Hand</span>
+                  <span><b>{formatConfidence(liveSign?.stability || 0)}</b>Stable</span>
+                  <span><b>{liveSign?.sequenceLength || 0}/{TEMPORAL_BUFFER_SIZE}</b>Sequence</span>
+                </div>
+              </section>
               <section className="unifiedCallSignTelemetry">
-                <span>Sign model telemetry</span>
-                <strong>{liveSign?.label ? `${currentSignNumber ? `#${currentSignNumber} · ` : ''}${liveSign.label}` : 'Waiting for sign'}</strong>
-                <small>{callVocabularySize || 0} {activeCallLanguage} signs available · {currentSignModel}</small>
-                <em className="unifiedActiveBook">{activeCallBook}</em>
+                <span>Model telemetry</span>
+                <strong>{liveSign?.label ? `${currentSignNumber ? `#${currentSignNumber} · ` : ''}${liveSign.label}` : 'Ready'}</strong>
+                <small>{callVocabularySize || 0} {activeCallLanguage} signs · {currentSignModel}</small>
                 <div className="unifiedTelemetryMetrics">
-                  <span><b>{callSignTelemetry.attempts}</b>Attempts</span>
+                  <span><b>{callSignTelemetry.attempts}</b>Sent</span>
                   <span><b>{callSignTelemetry.accepted}</b>Accepted</span>
                   <span><b>{callSignTelemetry.uncertain}</b>Weak</span>
                   <span><b>{callSignTelemetry.unique.length}</b>Unique</span>
                 </div>
               </section>
-              <section><span>Call quality</span><strong>{callQualityState.title}</strong><small>{cameraQuality.label} · {cameraQuality.width || 1920}×{cameraQuality.height || 1080} · {settings.camera.fps}fps</small></section>
-              <section><span>Connection</span><strong>{captionChannelRef.current ? 'Transport protected & synced' : 'WebRTC transport protected'}</strong><small>{captionChannelStatus}</small><button type="button" onClick={startWebRtcPreview}>{callStatus.includes('connected') ? 'Reconnect' : 'Connect WebRTC'}</button></section>
-              <section><span>Participants</span><div className="unifiedParticipant"><b>S</b><span><strong>You</strong><small>{micEnabled ? 'Speaking ready' : 'Muted'}</small></span><em>Local</em></div><div className="unifiedParticipant"><b>P</b><span><strong>{selectedChatContact?.name || 'Partner'}</strong><small>{callStatus}</small></span><em>Remote</em></div></section>
+              <section>
+                <span>Call quality</span>
+                <strong>{callQualityState.title}</strong>
+                <small>{cameraQuality.label} · {cameraQuality.width || 1280}×{cameraQuality.height || 720} · {settings.camera.fps}fps</small>
+              </section>
+              <section>
+                <span>Participants</span>
+                <div className="unifiedParticipant"><b>S</b><span><strong>You</strong><small>{micEnabled ? 'Mic on' : 'Muted'}</small></span><em>Local</em></div>
+                <div className="unifiedParticipant"><b>P</b><span><strong>{selectedChatContact?.name || 'Partner'}</strong><small>{remoteMediaState.camera ? 'Video on' : 'Camera off'}</small></span><em>Remote</em></div>
+              </section>
             </>
           )}
         </aside>

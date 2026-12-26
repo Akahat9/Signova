@@ -3550,10 +3550,11 @@ function App() {
           buildSentenceFromLabels(sentenceRef.current);
         }
 
-        if (sentAsVoice) {
+        // During a live call, never play your own translated sign voice locally.
+        // Only the remote participant's device speaks received captions via DataChannel.
+        if (sentAsVoice && !chatCallScreenRef.current) {
           lastSpoken.current = phrase;
           speak(phrase, runtimeSettings.outputLanguage || settings.translation.language);
-        } else {
         }
       }
     } catch (error) {

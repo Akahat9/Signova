@@ -12,8 +12,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
-    minWidth: 760,
-    minHeight: 560,
+    minWidth: 420,
+    minHeight: 520,
     frame: false,
     transparent: false,
     backgroundColor: '#f8fbfd',
@@ -46,8 +46,8 @@ function createCallWindow(mode = 'video') {
   callWindow = new BrowserWindow({
     width: 1500,
     height: 920,
-    minWidth: 760,
-    minHeight: 560,
+    minWidth: 420,
+    minHeight: 520,
     frame: false,
     backgroundColor: '#f7fbff',
     show: false,
