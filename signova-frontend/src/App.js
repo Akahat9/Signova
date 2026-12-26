@@ -2042,10 +2042,10 @@ function App() {
     });
   }, [activeRealtimeChat.chatId, activeRealtimeChat.contactId, authenticatedFirebaseUser?.uid, selectedChatContact?.firebaseUid, selectedChatContact?.id]);
 
-  // Auto-resolve missing firebaseUid for selectedChatContact via publicUserIdentities / publicPhoneIdentities
+  // Auto-resolve missing firebaseUid & sync live remote phone privacy via publicUserIdentities
   useEffect(() => {
     const contact = selectedChatContact;
-    if (!firestoreDb || !authenticatedFirebaseUser?.uid || !contact?.id || contact?.firebaseUid) return undefined;
+    if (!firestoreDb || !authenticatedFirebaseUser?.uid || !contact?.id || contact.id === 'signova-ai') return undefined;
     let cancelled = false;
     async function resolveContactUid() {
       const rawUsername = String(contact.username || '').trim().toLowerCase();
@@ -2058,7 +2058,17 @@ function App() {
           const snap = await getDoc(doc(firestoreDb, 'publicUserIdentities', candidate));
           if (snap.exists() && snap.data()?.uid && snap.data().uid !== authenticatedFirebaseUser.uid) {
             if (!cancelled) {
-              setContacts((prev) => prev.map((c) => (c.id === contact.id ? { ...c, firebaseUid: String(snap.data().uid) } : c)));
+              const identity = snap.data() || {};
+              const remoteShowNumber = typeof identity.showNumber === 'boolean' ? identity.showNumber : false;
+              const nextUid = String(identity.uid);
+              if (contact.firebaseUid !== nextUid || contact.remoteShowNumber !== remoteShowNumber || (!remoteShowNumber && contact.showNumber)) {
+                setContacts((prev) => prev.map((c) => (c.id === contact.id ? {
+                  ...c,
+                  firebaseUid: nextUid,
+                  remoteShowNumber,
+                  showNumber: remoteShowNumber ? c.showNumber : false,
+                } : c)));
+              }
             }
             return;
           }
@@ -2066,6 +2076,7 @@ function App() {
           // ignore lookup errors
         }
       }
+      if (contact.firebaseUid) return;
       const phoneDigits = String(contact.number || '').replace(/\D/g, '');
       if (phoneDigits.length >= 7) {
         const phoneKeys = [phoneDigits, phoneDigits.slice(-10)];
@@ -4164,6 +4175,7 @@ function App() {
           uid: user.uid,
           username,
           name: profile.name || user.displayName || 'Signova User',
+          showNumber: Boolean(profile.showNumber ?? profile.showPhoneNumber),
           updatedAt: serverTimestamp(),
         }, { merge: true });
       } catch (pubErr) {
@@ -7148,7 +7160,7 @@ function App() {
                 </strong>
                 <small className="chatListMetaActivity">
                   {contact.showUsername !== false ? <b>{contact.username}</b> : null}
-                  {contact.showNumber ? <><i aria-hidden="true">·</i><b>{contact.number}</b></> : null}
+                  {contact.showNumber && contact.remoteShowNumber !== false ? <><i aria-hidden="true">·</i><b>{contact.number}</b></> : null}
                   {flags.locked ? (
                     <>
                       {(contact.showUsername !== false || contact.showNumber) ? <i aria-hidden="true">·</i> : null}

@@ -58,7 +58,7 @@ export function CommunityActionIcon({ type, active = false }) {
 export function ContactMetaLine({ contact, activityStatus = '', activityItems = [], fallback = 'Private contact' }) {
   const items = [
     contact?.showUsername !== false ? contact?.username : null,
-    contact?.showNumber ? contact?.number : null,
+    contact?.showNumber && contact?.remoteShowNumber !== false ? contact?.number : null,
   ].filter(Boolean);
   const liveItems = activityItems.length ? activityItems : (activityStatus ? [activityStatus] : []);
 

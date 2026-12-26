@@ -1527,7 +1527,9 @@ export default function ProfileView({
                         type="checkbox"
                         checked={Boolean(settings?.privacy?.showPhoneNumber)}
                         onChange={(e) => {
-                          updateSetting('privacy', 'showPhoneNumber', e.target.checked);
+                          const enabled = e.target.checked;
+                          updateSetting('privacy', 'showPhoneNumber', enabled);
+                          updateSetting('privacy', 'showNumber', enabled);
                           setSettingsFeedbackToast('Phone visibility updated');
                           setTimeout(() => setSettingsFeedbackToast(''), 2500);
                         }}
