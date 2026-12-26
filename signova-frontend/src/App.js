@@ -124,7 +124,12 @@ import {
   configureVideoTrack,
   stopMediaStream,
 } from './features/camera/cameraMediaService';
-import { loadMediaPipeScripts, MEDIAPIPE_HANDS_BASE_URL } from './features/camera/mediaPipeLoader';
+import {
+  loadMediaPipeHolisticScripts,
+  loadMediaPipeScripts,
+  MEDIAPIPE_HANDS_BASE_URL,
+  MEDIAPIPE_HOLISTIC_BASE_URL,
+} from './features/camera/mediaPipeLoader';
 import { extract165DVector } from './features/camera/holisticFeatureExtractor';
 import { createCameraFrameLoop } from './features/camera/cameraFrameLoop';
 import { uploadDurableProfilePhoto } from './features/profile/profilePhotoService';
@@ -208,7 +213,7 @@ function clampChatSidebarWidth(value) {
 
 // MediaPipe can sample at display speed, but remote inference must remain bounded.
 // This cadence stays below the authenticated API's per-user budget.
-const PREDICTION_INTERVAL_MS = 750;
+const PREDICTION_INTERVAL_MS = 450;
 const ACCEPT_COOLDOWN_MS = 280;
 const MIN_ACCEPT_CONFIDENCE = 0.55;
 const MIN_SIGN_STABLE_FRAMES = 3;
@@ -220,7 +225,7 @@ const COLD_START_REQUEST_TIMEOUT_MS = 65_000;
 // successful sign-in wait indefinitely for an optional profile read.
 const AUTH_PROFILE_READ_TIMEOUT_MS = 900;
 const DISPLAY_THEME_STORAGE_KEY = 'signova-display-theme-v1';
-const TEMPORAL_BUFFER_SIZE = 8;
+const TEMPORAL_BUFFER_SIZE = 24;
 const ENGINE_NAME = 'Signova Engine';
 
 function resolveStartupValue(promise, fallback, timeoutMs = AUTH_PROFILE_READ_TIMEOUT_MS) {
@@ -3225,7 +3230,10 @@ function App() {
     if (!video) return;
 
     const resultRoi = currentMediaPipeRoiRef.current;
-    const mappedHandLandmarks = results.multiHandLandmarks?.map((landmarks) => mapLandmarksFromSignerRoi(landmarks, resultRoi)) || [];
+    const rawHandLists = Array.isArray(results?.multiHandLandmarks)
+      ? results.multiHandLandmarks
+      : [results?.leftHandLandmarks, results?.rightHandLandmarks].filter((hand) => Array.isArray(hand) && hand.length >= 21);
+    const mappedHandLandmarks = rawHandLists.map((landmarks) => mapLandmarksFromSignerRoi(landmarks, resultRoi));
 
     if (canvasRef.current) {
       const canvas = canvasRef.current;
@@ -3237,6 +3245,25 @@ function App() {
         if (canvas.height !== height) canvas.height = height;
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle upper-body pose skeleton when MediaPipe Holistic is active
+        const pose = results?.poseLandmarks;
+        if (Array.isArray(pose) && pose.length > 16) {
+          const UPPER_POSE_BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+          context.save();
+          context.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          context.lineWidth = 2;
+          context.lineCap = 'round';
+          UPPER_POSE_BONES.forEach(([i, j]) => {
+            if (pose[i] && pose[j] && (pose[i].visibility ?? 1) > 0.35 && (pose[j].visibility ?? 1) > 0.35) {
+              context.beginPath();
+              context.moveTo(pose[i].x * canvas.width, pose[i].y * canvas.height);
+              context.lineTo(pose[j].x * canvas.width, pose[j].y * canvas.height);
+              context.stroke();
+            }
+          });
+          context.restore();
+        }
 
         const HAND_SKELETON_BONES = [
           [0, 1], [1, 2], [2, 3], [3, 4],
@@ -3613,9 +3640,11 @@ function App() {
 
     try {
       const performanceProfile = PERFORMANCE_PROFILES[settings.ai.performanceMode] || PERFORMANCE_PROFILES.balanced;
-      const trackerLoad = loadMediaPipeScripts()
-        .then(() => ({ ready: typeof window.Hands === 'function', error: null }))
-        .catch((error) => ({ ready: false, error }));
+      const trackerLoad = loadMediaPipeHolisticScripts()
+        .then(() => ({ mode: 'holistic', ready: typeof window.Holistic === 'function', error: null }))
+        .catch(() => loadMediaPipeScripts()
+          .then(() => ({ mode: 'hands', ready: typeof window.Hands === 'function', error: null }))
+          .catch((error) => ({ mode: 'none', ready: false, error })));
       const acquired = await acquireCameraStream(navigator.mediaDevices, settings.camera, facingModeOverride);
       let stream = acquired.stream;
       const cameraResolution = acquired.resolution;
@@ -3653,20 +3682,41 @@ function App() {
         return true;
       }
 
-      let hands = (typeof window !== 'undefined' ? window.__signovaHandsInstance : null) || handsRef.current;
-      if (!hands) {
-        hands = new window.Hands({ locateFile: (file) => `${MEDIAPIPE_HANDS_BASE_URL}/${file}` });
-        if (typeof window !== 'undefined') {
-          window.__signovaHandsInstance = hands;
+      let hands = null;
+      if (tracker.mode === 'holistic' && typeof window.Holistic === 'function') {
+        hands = (typeof window !== 'undefined' ? window.__signovaHolisticInstance : null) || handsRef.current;
+        if (!hands || hands.__signovaMode !== 'holistic') {
+          hands = new window.Holistic({ locateFile: (file) => `${MEDIAPIPE_HOLISTIC_BASE_URL}/${file}` });
+          hands.__signovaMode = 'holistic';
+          if (typeof window !== 'undefined') {
+            window.__signovaHolisticInstance = hands;
+          }
         }
+        hands.setOptions({
+          modelComplexity: 1,
+          smoothLandmarks: true,
+          enableSegmentation: false,
+          refineFaceLandmarks: false,
+          minDetectionConfidence: performanceProfile.detection,
+          minTrackingConfidence: performanceProfile.tracking,
+        });
+      } else {
+        hands = (typeof window !== 'undefined' ? window.__signovaHandsInstance : null) || handsRef.current;
+        if (!hands || hands.__signovaMode === 'holistic') {
+          hands = new window.Hands({ locateFile: (file) => `${MEDIAPIPE_HANDS_BASE_URL}/${file}` });
+          hands.__signovaMode = 'hands';
+          if (typeof window !== 'undefined') {
+            window.__signovaHandsInstance = hands;
+          }
+        }
+        hands.setOptions({
+          selfieMode: false,
+          maxNumHands: 2,
+          modelComplexity: 1,
+          minDetectionConfidence: performanceProfile.detection,
+          minTrackingConfidence: performanceProfile.tracking,
+        });
       }
-      hands.setOptions({
-        selfieMode: false,
-        maxNumHands: 2,
-        modelComplexity: 1,
-        minDetectionConfidence: performanceProfile.detection,
-        minTrackingConfidence: performanceProfile.tracking,
-      });
       hands.onResults(handleHandsResults);
       handsRef.current = hands;
 
