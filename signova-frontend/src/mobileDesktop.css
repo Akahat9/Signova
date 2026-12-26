@@ -3696,7 +3696,7 @@ body,
   min-height: 0 !important;
   border: 10px solid rgba(255, 255, 255, 0.98) !important;
   border-radius: 24px !important;
-  background: #dceaf1 !important;
+  background: #0f172a !important;
   box-shadow: 0 16px 46px rgba(35, 75, 107, 0.12) !important;
 }
 
@@ -3712,7 +3712,7 @@ body,
   border: 3px solid rgba(255, 255, 255, 0.94) !important;
   border-radius: 16px !important;
   padding: 0 !important;
-  background: #eaf4f8 !important;
+  background: #0f172a !important;
   box-shadow: 0 12px 32px rgba(20, 55, 85, 0.22) !important;
   cursor: pointer !important;
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease !important;
@@ -5590,6 +5590,7 @@ body,
 .dedicatedChatCallWindow .unifiedPartnerPreview video,
 .dedicatedChatCallWindow .unifiedMinimizedParticipant video {
   transform: none !important;
+  background: #0f172a !important;
 }
 
 /* Must stay last: immersive video and compact essential glass dock. */

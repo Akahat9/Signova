@@ -212,8 +212,8 @@ function clampChatSidebarWidth(value) {
 
 
 // MediaPipe can sample at display speed, but remote inference must remain bounded.
-// This cadence stays below the authenticated API's per-user budget.
-const PREDICTION_INTERVAL_MS = 450;
+// This cadence (~80 req/min) stays below the authenticated API's 90 req/min per-user budget.
+const PREDICTION_INTERVAL_MS = 750;
 const ACCEPT_COOLDOWN_MS = 280;
 const MIN_ACCEPT_CONFIDENCE = 0.55;
 const MIN_SIGN_STABLE_FRAMES = 3;
@@ -225,7 +225,7 @@ const COLD_START_REQUEST_TIMEOUT_MS = 65_000;
 // successful sign-in wait indefinitely for an optional profile read.
 const AUTH_PROFILE_READ_TIMEOUT_MS = 900;
 const DISPLAY_THEME_STORAGE_KEY = 'signova-display-theme-v1';
-const TEMPORAL_BUFFER_SIZE = 24;
+const TEMPORAL_BUFFER_SIZE = 16;
 const ENGINE_NAME = 'Signova Engine';
 
 function resolveStartupValue(promise, fallback, timeoutMs = AUTH_PROFILE_READ_TIMEOUT_MS) {
@@ -3334,15 +3334,16 @@ function App() {
       leftHandLandmarks: mappedHandLandmarks[0],
       rightHandLandmarks: mappedHandLandmarks[1],
     });
+    const compactMultimodalVector = Array.from(multimodalVector, (value) => (
+      Number.isFinite(value) ? Math.round(value * 10000) / 10000 : 0
+    ));
 
     temporalFramesRef.current = [
       ...temporalFramesRef.current,
       {
         landmarks,
         hands: mappedHandLandmarks.map(toPointArray),
-        pose: results.poseLandmarks || [],
-        face: results.faceLandmarks || [],
-        multimodal_vector: Array.from(multimodalVector),
+        multimodal_vector: compactMultimodalVector,
         handedness: results.multiHandedness?.map((item) => item.label) || [],
         timestamp: now,
       },

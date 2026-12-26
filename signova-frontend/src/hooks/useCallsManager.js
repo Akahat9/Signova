@@ -445,19 +445,30 @@ export default function useCallsManager({
       onRemoteCandidateError: () => undefined,
       onRemoteStream: (remoteStream) => {
         remoteStreamRef.current = remoteStream;
-        const trackKinds = getLiveMediaTrackKinds(remoteStream);
-        setRemoteMediaTrackKinds(trackKinds);
-        setRemoteMediaState((current) => ({
-          ...current,
-          camera: trackKinds.includes('video'),
-          mic: trackKinds.includes('audio'),
-        }));
-        if (remoteVideoRef.current) {
-          if (remoteVideoRef.current.srcObject !== remoteStream) {
-            remoteVideoRef.current.srcObject = remoteStream;
+        const syncRemoteTrackState = () => {
+          const trackKinds = getLiveMediaTrackKinds(remoteStream);
+          setRemoteMediaTrackKinds(trackKinds);
+          const videoTracks = typeof remoteStream.getVideoTracks === 'function' ? remoteStream.getVideoTracks() : [];
+          const hasLiveVideo = videoTracks.some((track) => track.readyState === 'live');
+          setRemoteMediaState((current) => ({
+            ...current,
+            camera: hasLiveVideo,
+            mic: trackKinds.includes('audio'),
+          }));
+          if (remoteVideoRef.current) {
+            if (remoteVideoRef.current.srcObject !== remoteStream) {
+              remoteVideoRef.current.srcObject = remoteStream;
+            }
+            remoteVideoRef.current.play?.().catch(() => {});
           }
-          remoteVideoRef.current.play?.().catch(() => {});
+        };
+        if (typeof remoteStream.getTracks === 'function') {
+          remoteStream.getTracks().forEach((track) => {
+            track.onunmute = () => syncRemoteTrackState();
+            track.onended = () => syncRemoteTrackState();
+          });
         }
+        syncRemoteTrackState();
         if (remoteAudioRef.current) {
           if (remoteAudioRef.current.srcObject !== remoteStream) {
             remoteAudioRef.current.srcObject = remoteStream;
@@ -1075,11 +1086,16 @@ export default function useCallsManager({
 
   function attachRemoteCallVideo(node) {
     remoteVideoRef.current = node;
-    if (node && remoteStreamRef.current) {
-      if (node.srcObject !== remoteStreamRef.current) {
-        node.srcObject = remoteStreamRef.current;
+    if (node) {
+      const retryPlay = () => node.play?.().catch(() => {});
+      node.onloadedmetadata = retryPlay;
+      node.oncanplay = retryPlay;
+      if (remoteStreamRef.current) {
+        if (node.srcObject !== remoteStreamRef.current) {
+          node.srcObject = remoteStreamRef.current;
+        }
+        retryPlay();
       }
-      node.play?.().catch(() => {});
     }
   }
 
