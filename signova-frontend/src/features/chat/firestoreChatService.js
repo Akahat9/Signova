@@ -144,11 +144,14 @@ export function subscribeDirectChatMessages({
   }
   const messagesQuery = makeQuery(
     makeCollection(firestore, 'chats', chatId, 'messages'),
-    makeOrder('createdAt', 'asc'),
+    makeOrder('createdAt', 'desc'),
     makeLimit(200),
   );
   return subscribe(messagesQuery, (snapshot) => {
-    onMessages(snapshot.docs.map((item) => normalizeFirestoreChatMessage(item, { currentUid, contactId, chatId })));
+    const normalized = snapshot.docs
+      .map((item) => normalizeFirestoreChatMessage(item, { currentUid, contactId, chatId }))
+      .reverse();
+    onMessages(normalized);
   }, onError);
 }
 

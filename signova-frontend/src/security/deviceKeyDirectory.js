@@ -102,7 +102,13 @@ export async function listActiveDevicePublicBundles(db, userId, dependencies = {
       agreementSignature: record.agreementSignature,
       fingerprint: record.fingerprint,
     };
-    if (await verifyBundle(bundle)) bundles.push(bundle);
+    if (await verifyBundle(bundle)) {
+      const updatedAtMs = typeof record.updatedAt?.toMillis === 'function'
+        ? record.updatedAt.toMillis()
+        : (Number(record.updatedAt?.seconds || record.createdAt?.seconds || 0) * 1000);
+      bundles.push({ bundle, updatedAtMs });
+    }
   }
-  return bundles;
+  bundles.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  return bundles.map((entry) => entry.bundle);
 }

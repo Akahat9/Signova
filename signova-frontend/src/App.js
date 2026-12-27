@@ -2157,7 +2157,8 @@ function App() {
             if (cancelled) return;
             acknowledgeVisibleIncomingMessages(remoteMessages);
             resolveDirectAttachmentUrls(remoteMessages);
-            const activeSession = sessionForChat || activeE2EESessionRef.current;
+            const candidateSession = sessionForChat || activeE2EESessionRef.current;
+            const activeSession = candidateSession?.contactId === contactId ? candidateSession : null;
             let clearedAt = 0;
             try {
               clearedAt = Number(window.localStorage?.getItem(`signova:chatClearedAt:${contactId}`) || 0);
@@ -2874,7 +2875,10 @@ function App() {
         }]);
         setChatDraft('');
         try {
-          const e2eePayload = await encryptRealtimeText(activeE2EESessionRef.current, targetChatId, messageId, outgoingText);
+          const scopedSession = activeE2EESessionRef.current?.contactId === replyContactId
+            ? activeE2EESessionRef.current
+            : null;
+          const e2eePayload = await encryptRealtimeText(scopedSession, targetChatId, messageId, outgoingText);
           await sendDirectTextMessage({
             firestore: firestoreDb,
             chatId: targetChatId,
