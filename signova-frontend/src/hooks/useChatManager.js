@@ -88,12 +88,7 @@ export default function useChatManager({
     setToolMessageId('');
     setReactionMessageId('');
     setEmojiPickerMessageId('');
-    const phrase = message.text || '';
-    const translated = liveSign?.phrase || liveSign?.label || phrase;
-    const spokenText = `Translate: ${phrase}`;
-    if (settings?.translation?.outputType !== 'text') speak?.(spokenText, 'en-IN', { rate: 0.96 });
-    setStatus?.(`Signova translate ready: "${translated}" to voice, sign, or regional language.`);
-  }, [liveSign?.label, liveSign?.phrase, setStatus, settings?.translation?.outputType, speak]);
+  }, []);
 
   const closeMessageMiniWindows = useCallback(() => {
     setReactionMessageId('');

@@ -17,6 +17,7 @@ export default function SpecialMessageCard({
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
+  const [audioError, setAudioError] = useState('');
   const data = message.attachmentData || {};
   const type = message.attachmentType;
   const Icon = IconComponent || (({ type: iconType }) => <span aria-hidden="true">{iconType}</span>);
@@ -44,12 +45,23 @@ export default function SpecialMessageCard({
   async function toggleAudioPlayback() {
     const audio = audioRef.current;
     if (!audio) return;
+    setAudioError('');
     if (audio.paused) {
+      // Pause any other playing audio elements so voice notes never overlap
+      if (typeof document !== 'undefined') {
+        document.querySelectorAll('audio').forEach((el) => {
+          if (el !== audio && !el.paused) {
+            try { el.pause(); } catch {}
+          }
+        });
+      }
       try {
+        audio.playbackRate = Number(audioSpeed) || 1;
         await audio.play();
         setAudioPlaying(true);
       } catch {
         setAudioPlaying(false);
+        setAudioError('Could not play audio — tap to retry');
       }
       return;
     }
@@ -90,8 +102,11 @@ export default function SpecialMessageCard({
     const peaks = Array.isArray(data.waveformPeaks) && data.waveformPeaks.length
       ? data.waveformPeaks
       : [0.32, 0.55, 0.42, 0.78, 0.64, 0.35, 0.82, 0.9, 0.48, 0.68, 0.52, 0.38, 0.74, 0.85, 0.56, 0.42, 0.66, 0.78, 0.44, 0.62, 0.36, 0.54, 0.42, 0.28];
-    const effectiveDuration = audioDuration || Number(data.durationSeconds || 0);
+    const effectiveDuration = Number.isFinite(audioDuration) && audioDuration > 0
+      ? audioDuration
+      : (Number.isFinite(Number(data.durationSeconds)) ? Number(data.durationSeconds) : 0);
     const handleSeekWaveform = (event) => {
+      event.stopPropagation();
       const audio = audioRef.current;
       if (!audio || !effectiveDuration) return;
       const rect = event.currentTarget.getBoundingClientRect();
@@ -99,8 +114,28 @@ export default function SpecialMessageCard({
       audio.currentTime = ratio * effectiveDuration;
       setAudioCurrentTime(audio.currentTime);
     };
+    const handleWaveformKeyDown = (event) => {
+      const audio = audioRef.current;
+      if (!audio || !effectiveDuration) return;
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        audio.currentTime = Math.min(effectiveDuration, (audio.currentTime || 0) + 2);
+        setAudioCurrentTime(audio.currentTime);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        audio.currentTime = Math.max(0, (audio.currentTime || 0) - 2);
+        setAudioCurrentTime(audio.currentTime);
+      } else if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        toggleAudioPlayback();
+      }
+    };
     return (
-      <div className="specialMessageCard specialAudioCard">
+      <div
+        className="specialMessageCard specialAudioCard"
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+      >
         <div className="voiceCardHeaderRow">
           <span>Voice Message</span>
           <div className="audioSpeedControls">
@@ -109,7 +144,10 @@ export default function SpecialMessageCard({
                 key={rate}
                 type="button"
                 className={Number(audioSpeed) === rate ? 'activeAudioSpeed' : ''}
-                onClick={() => onAudioSpeedChange(rate)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onAudioSpeedChange(rate);
+                }}
               >
                 {rate}x
               </button>
@@ -145,6 +183,7 @@ export default function SpecialMessageCard({
                 aria-valuemax={Math.round(effectiveDuration)}
                 aria-valuenow={Math.round(audioCurrentTime)}
                 onClick={handleSeekWaveform}
+                onKeyDown={handleWaveformKeyDown}
               >
                 {peaks.map((peak, index) => {
                   const barPct = ((index + 1) / peaks.length) * 100;
@@ -161,16 +200,21 @@ export default function SpecialMessageCard({
               <small className="audioDurationClock">
                 {audioClock(audioCurrentTime)} / {audioClock(effectiveDuration)}
               </small>
+              {audioError ? <small className="audioMissingNotice" role="alert">{audioError}</small> : null}
             </div>
             <audio
               ref={audioRef}
               src={data.url}
               preload="metadata"
-              onLoadedMetadata={(event) => setAudioDuration(event.currentTarget.duration || 0)}
+              onLoadedMetadata={(event) => {
+                const dur = event.currentTarget.duration;
+                if (Number.isFinite(dur) && dur > 0) setAudioDuration(dur);
+              }}
               onTimeUpdate={(event) => setAudioCurrentTime(event.currentTarget.currentTime || 0)}
-              onPlay={() => setAudioPlaying(true)}
+              onPlay={() => { setAudioPlaying(true); setAudioError(''); }}
               onPause={() => setAudioPlaying(false)}
               onEnded={() => { setAudioPlaying(false); setAudioCurrentTime(0); }}
+              onError={() => { setAudioPlaying(false); setAudioError('Audio failed to load — tap to retry'); }}
             />
           </div>
         ) : <small className="audioMissingNotice">Audio unavailable - record or upload again</small>}

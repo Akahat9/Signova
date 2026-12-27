@@ -470,7 +470,10 @@ export default function ChatView(props) {
                 ].filter(Boolean).join(' ')}
                 key={message.id}
                 onClick={() => handleMessageClick(message)}
-                onDoubleClick={(event) => openReactionWindow(event, message.id)}
+                onDoubleClick={(event) => {
+                  if (event.target?.closest?.('button, a, audio, input, select, textarea, [role="slider"]')) return;
+                  openReactionWindow(event, message.id);
+                }}
                 onContextMenu={(event) => openToolWindow(event, message.id)}
               >
                 <div className="messageBubbleTopline" aria-hidden={!message.pinned && !message.starred && !message.forwarded && !message.edited}>
