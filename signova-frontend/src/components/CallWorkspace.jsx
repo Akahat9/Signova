@@ -492,9 +492,23 @@ export default function CallWorkspace({
               </div>
             )}
             <div className={`unifiedTranslationCaption ${callControlsVisible || chatCallMoreOpen ? 'captionAboveCallControls' : 'captionAtVideoBottom'}`} aria-live="polite">
-              <span>{remoteCaption && remoteCaption !== 'Waiting for remote caption' ? `${selectedChatContact?.name || 'Partner'} · ` : 'Live translation '}<b>{activeCallLanguage}</b></span>
-              <strong>{remoteCaption && remoteCaption !== 'Waiting for remote caption' ? remoteCaption : (chatCallScreen === 'voice' ? 'Waiting for partner signs' : (liveSign?.phrase ? `Sending: ${liveSign.phrase}` : 'Waiting for partner signs'))}</strong>
-              <small>{currentSignReference ? `${currentSignReference} · ${activeCallBook}` : `${activeCallBook} · ${captionChannelStatus}`}</small>
+              {(() => {
+                const hasRemoteSign = Boolean(
+                  remoteCaption
+                  && remoteCaption !== 'Waiting for remote caption'
+                  && remoteCaption !== 'Waiting for signs'
+                );
+                const outgoingPhrase = chatCallScreen !== 'voice' && liveSign?.phrase && !String(liveSign.phrase).startsWith('Letter draft')
+                  ? liveSign.phrase
+                  : '';
+                return (
+                  <>
+                    <span>{hasRemoteSign ? `${selectedChatContact?.name || 'Partner'} · ` : 'Live translation '}<b>{activeCallLanguage}</b></span>
+                    <strong>{hasRemoteSign ? remoteCaption : (outgoingPhrase ? `Sending: ${outgoingPhrase}` : 'Waiting for partner signs')}</strong>
+                    <small>{hasRemoteSign && outgoingPhrase ? `You → ${outgoingPhrase} · ${captionChannelStatus}` : (currentSignReference ? `${currentSignReference} · ${activeCallBook}` : `${activeCallBook} · ${captionChannelStatus}`)}</small>
+                  </>
+                );
+              })()}
             </div>
           </div>
           <div className={`unifiedCallControls unifiedGlassCallControls ${callControlsVisible || chatCallMoreOpen ? 'visibleUnifiedCallControls' : 'hiddenUnifiedCallControls'}`} aria-label="Call controls" onMouseEnter={() => revealCallControls(true)} onMouseLeave={() => revealCallControls()} onFocus={() => revealCallControls(true)}>

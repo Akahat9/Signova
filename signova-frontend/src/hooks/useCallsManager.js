@@ -252,7 +252,10 @@ export default function useCallsManager({
       setRemoteMediaState((current) => ({ ...current, ...payload.mediaState }));
       if (payload.type === 'signova-media-state') return;
     }
-    const nextCaption = payload.caption || payload.sentence || 'Remote sign received';
+    const nextCaption = String(payload.caption || payload.sentence || '').trim();
+    if (!nextCaption || nextCaption === 'Waiting for signs' || nextCaption === 'Waiting for remote caption') {
+      return;
+    }
     setRemoteCaption(nextCaption);
     setCaptionChannelStatus(payload.confidence
       ? `Synced ${formatConfidence(Number(payload.confidence))}`
@@ -290,9 +293,9 @@ export default function useCallsManager({
     return true;
   }
 
-  // Caption channel live sync
+  // Caption channel live sync (only emit when an accepted caption actually changes)
   useEffect(() => {
-    if (caption === 'Waiting for signs') return;
+    if (!caption || caption === 'Waiting for signs' || caption === 'Waiting for remote caption') return;
     const channel = captionChannelRef.current;
     if (!channel || channel.readyState !== 'open') return;
     channel.send(JSON.stringify(buildCaptionSyncPayload({
@@ -305,7 +308,8 @@ export default function useCallsManager({
       mediaState: getCurrentLocalMediaState(),
       sentAt: Date.now(),
     })));
-  }, [cameraEnabled, caption, getCurrentLocalMediaState, liveSign, micEnabled, sentence, settings.translation?.language, settings.translation?.mode, synapseEnabled]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caption, settings.translation?.language, settings.translation?.mode]);
 
   // Media state sync
   useEffect(() => {
@@ -391,7 +395,15 @@ export default function useCallsManager({
     channel.onopen = () => {
       setCaptionChannelStatus('Caption sync connected');
       startCallHeartbeat(channel);
-      sendCaptionSync({ caption, sentence });
+      try {
+        channel.send(JSON.stringify({
+          type: 'signova-media-state',
+          mediaState: getCurrentLocalMediaState(),
+          sentAt: Date.now(),
+        }));
+      } catch {
+        // Ignore transient send failure while channel settles
+      }
     };
     channel.onclose = () => {
       stopCallHeartbeat();
@@ -632,6 +644,7 @@ export default function useCallsManager({
     setRemoteCaption('Waiting for remote caption');
     setCaptionChannelStatus('Opening caption sync...');
 
+    const iceConfigPromise = getCallIceConfiguration();
     const roomId = await createCallRoom(firestoreDb, { callerUid, calleeUid, mediaType: chatCallScreen === 'voice' ? 'voice' : 'video' });
     activeCallRoomIdRef.current = roomId;
     activeCallRemoteUidRef.current = calleeUid;
@@ -665,7 +678,7 @@ export default function useCallsManager({
         }
       }
     }, () => setCallStatus('Call room signaling unavailable')));
-    const iceConfig = await getCallIceConfiguration();
+    const iceConfig = await iceConfigPromise;
     if (activeCallRoomIdRef.current !== roomId) return;
     localPeer = createSignovaPeer({
       ...iceConfig, localStream, roomId, localUid: callerUid, remoteUid: calleeUid, caller: true,
@@ -732,6 +745,7 @@ export default function useCallsManager({
       setMobileChatListOpen?.(false);
       setChatCallScreen(room.mediaType === 'voice' ? 'voice' : 'video');
       setCallStatus('Connecting to caller…');
+      const iceConfigPromise = getCallIceConfiguration();
 
       if (!room.offer) {
         room = await new Promise((resolve) => {
@@ -829,7 +843,7 @@ export default function useCallsManager({
       await ensureCallMicrophoneTrack(localStream);
       if (abortedByRemote || activeCallRoomIdRef.current !== room.id) return;
       peerRefs.current.forEach((peer) => peer.close());
-      const iceConfig = await getCallIceConfiguration();
+      const iceConfig = await iceConfigPromise;
       if (abortedByRemote || activeCallRoomIdRef.current !== room.id) return;
       const peer = createSignovaPeer({
         ...iceConfig,
