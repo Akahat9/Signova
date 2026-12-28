@@ -14,12 +14,19 @@ function getPostgresPool() {
   if (!DATABASE_URL) return null;
   if (!pool) {
     const useSsl = process.env.PGSSLMODE === 'require' || /sslmode=require/i.test(DATABASE_URL);
+    const sslCaPath = String(process.env.PGSSLROOTCERT || '').trim();
+    const sslConfig = useSsl
+      ? {
+        rejectUnauthorized: true,
+        ...(sslCaPath && fs.existsSync(sslCaPath) ? { ca: fs.readFileSync(sslCaPath, 'utf8') } : {}),
+      }
+      : undefined;
     pool = new Pool({
       connectionString: DATABASE_URL,
       max: Number(process.env.PG_POOL_MAX || 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 5000),
-      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      ...(sslConfig ? { ssl: sslConfig } : {}),
     });
   }
   return pool;

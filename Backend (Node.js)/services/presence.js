@@ -4,8 +4,23 @@ const { isRedisConfigured, redisGet, redisSetEx } = require('./redisClient');
 const { enforceRateLimitDistributed, statusForError } = require('./requestSecurity');
 
 const PRESENCE_TTL_SECONDS = Number(process.env.SIGNOVA_PRESENCE_TTL_SECONDS || 60);
+const MAX_LOCAL_PRESENCE = Number(process.env.SIGNOVA_PRESENCE_MAX_ENTRIES || 10_000);
 const localPresence = new Map();
 const ALLOWED_STATES = new Set(['online', 'typing', 'in_call', 'idle', 'offline']);
+
+function setBoundedLocalPresence(uid, entry) {
+  const now = Date.now();
+  if (localPresence.size >= MAX_LOCAL_PRESENCE) {
+    for (const [k, v] of localPresence) {
+      if (!v || v.expiresAt <= now) localPresence.delete(k);
+    }
+    if (localPresence.size >= MAX_LOCAL_PRESENCE) {
+      const oldestKey = localPresence.keys().next().value;
+      if (oldestKey) localPresence.delete(oldestKey);
+    }
+  }
+  localPresence.set(uid, entry);
+}
 
 function normalizeUid(value) {
   const uid = String(value || '').trim();
@@ -34,7 +49,7 @@ async function handleSetPresence(req, res) {
     if (isRedisConfigured()) {
       await redisSetEx(`presence:${token.uid}`, PRESENCE_TTL_SECONDS, serialized);
     }
-    localPresence.set(token.uid, { ...record, expiresAt: Date.now() + PRESENCE_TTL_SECONDS * 1000 });
+    setBoundedLocalPresence(token.uid, { ...record, expiresAt: Date.now() + PRESENCE_TTL_SECONDS * 1000 });
     sendJson(res, 200, { ok: true, presence: record, store: isRedisConfigured() ? 'redis' : 'memory' });
   } catch (error) {
     if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));

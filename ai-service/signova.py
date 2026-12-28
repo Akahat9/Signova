@@ -432,7 +432,10 @@ class SignovaHandler(BaseHTTPRequestHandler):
     def _authorized(self):
         if not AI_SERVICE_TOKEN:
             return HOST in {"127.0.0.1", "localhost", "::1"}
-        return self.headers.get("Authorization") == f"Bearer {AI_SERVICE_TOKEN}"
+        import hmac
+        actual = self.headers.get("Authorization") or ""
+        expected = f"Bearer {AI_SERVICE_TOKEN}"
+        return hmac.compare_digest(actual.encode("utf-8"), expected.encode("utf-8"))
 
     def _send_json(self, status, payload):
         self._last_status = status

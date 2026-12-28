@@ -172,6 +172,7 @@ export default function useCallsManager({
       peerRefs.current.forEach((peer) => peer.close());
       callSignalingUnsubscribersRef.current.forEach((unsubscribe) => unsubscribe?.());
       window.clearInterval(callStatsTimerRef.current);
+      window.clearInterval(callHeartbeatTimerRef.current);
       window.clearTimeout(callRingTimeoutRef.current);
       window.clearTimeout(callReconnectTimeoutRef.current);
       window.clearTimeout(callControlsTimerRef.current);

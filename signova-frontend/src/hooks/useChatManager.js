@@ -207,12 +207,28 @@ export default function useChatManager({
       return false;
     }
     try {
-      // Attempt platform WebAuthn verification when available on device
-      if (typeof window !== 'undefined' && window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable) {
-        const available = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-        if (available && navigator.credentials?.create && window.crypto?.getRandomValues && flags.biometricCredentialId) {
-          // Existing credential present - verify via platform authenticator if supported
-        }
+      const hasPlatformAuth = typeof window !== 'undefined'
+        && Boolean(window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable)
+        && await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (!hasPlatformAuth || !navigator.credentials?.get || !window.crypto?.getRandomValues || !flags.biometricCredentialId) {
+        setPasswordModal((modal) => ({
+          ...modal,
+          error: 'Device biometric authenticator is not registered for this chat. Please enter your PIN.',
+        }));
+        return false;
+      }
+      const challenge = new Uint8Array(32);
+      window.crypto.getRandomValues(challenge);
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          timeout: 45_000,
+          userVerification: 'required',
+        },
+      });
+      if (!assertion) {
+        setPasswordModal((modal) => ({ ...modal, error: 'Biometric verification was cancelled. Please enter your PIN.' }));
+        return false;
       }
       setChatFlags((current) => ({
         ...current,

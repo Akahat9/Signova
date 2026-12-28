@@ -300,7 +300,7 @@ export async function sendDirectTextMessage({
     clientMessageId,
   });
   batch.update(chatRef, {
-    lastMessage: cleanText.slice(0, 240),
+    lastMessage: cleanText.startsWith('__e2ee_v1__:') ? 'Encrypted message' : cleanText.slice(0, 240),
     lastMessageAt: timestamp(),
     updatedAt: timestamp(),
   });
@@ -365,7 +365,7 @@ export async function sendDirectAttachmentMessage({
     clientMessageId,
   });
   batch.update(chatRef, {
-    lastMessage: cleanText.slice(0, 240),
+    lastMessage: cleanText.startsWith('__e2ee_v1__:') ? 'Encrypted message' : cleanText.slice(0, 240),
     lastMessageAt: timestamp(),
     updatedAt: timestamp(),
   });

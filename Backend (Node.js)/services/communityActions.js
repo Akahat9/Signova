@@ -58,8 +58,8 @@ async function handleCommunityPostAction(req, res) {
         if (liked) {
           transaction.set(likeRef, {
             userId: token.uid,
-            displayName: String(token.name || token.email?.split('@')[0] || 'Signova member').slice(0, 80),
-            username: token.email ? `@${String(token.email).split('@')[0].slice(0, 40)}` : '',
+            displayName: String(token.name || 'Signova member').slice(0, 80),
+            username: '',
             createdAt: getFirebaseAdmin().firestore.FieldValue.serverTimestamp(),
           });
         } else {

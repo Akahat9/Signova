@@ -56,9 +56,14 @@ CREATE TABLE IF NOT EXISTS community_signs (
   language TEXT NOT NULL DEFAULT 'ISL',
   hint TEXT NOT NULL DEFAULT '',
   visibility TEXT NOT NULL DEFAULT 'Public',
+  status TEXT NOT NULL DEFAULT 'draft',
+  verification_status TEXT NOT NULL DEFAULT 'pending',
   allow_ai_training BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE community_signs ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft';
+ALTER TABLE community_signs ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'pending';
 
 CREATE INDEX IF NOT EXISTS idx_community_signs_created_at ON community_signs (created_at DESC);
 

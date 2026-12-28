@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     function verifiedUser() {
-      return signedIn();
+      return signedIn() && request.auth.token.email_verified == true;
     }
 
     function isChatMember(chatId) {
@@ -97,7 +97,15 @@ service cloud.firestore {
         && request.resource.data.memberIds == resource.data.memberIds
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title', 'avatarUrl', 'lastMessage', 'lastMessageAt', 'updatedAt'
-        ]);
+        ])
+        && (!('title' in request.resource.data)
+          || (request.resource.data.title is string && request.resource.data.title.size() <= 120))
+        && (!('lastMessage' in request.resource.data)
+          || (request.resource.data.lastMessage is string && request.resource.data.lastMessage.size() <= 4000))
+        && (!('avatarUrl' in request.resource.data)
+          || (request.resource.data.avatarUrl is string
+            && request.resource.data.avatarUrl.size() <= 2048
+            && (request.resource.data.avatarUrl == '' || request.resource.data.avatarUrl.matches('^https://.*'))));
       allow delete: if false;
 
       match /messages/{messageId} {
@@ -238,29 +246,49 @@ service cloud.firestore {
     }
 
     match /publicUserIdentities/{username} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && (!exists(/databases/$(database)/documents/publicUserIdentities/$(username))
+          || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'username', 'name', 'showNumber', 'updatedAt'
+        ])
+        && (!('name' in request.resource.data)
+          || (request.resource.data.name is string && request.resource.data.name.size() <= 120))
+        && (!('username' in request.resource.data)
+          || (request.resource.data.username is string && request.resource.data.username.size() <= 80))
+        && (!('showNumber' in request.resource.data)
+          || request.resource.data.showNumber is bool);
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid;
     }
 
     match /publicPhoneIdentities/{phoneNumber} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+      allow get: if verifiedUser();
+      allow list: if false;
+      allow create, update: if verifiedUser()
+        && phoneNumber.matches('^[0-9]{7,15}$')
+        && request.resource.data.uid == request.auth.uid
+        && (!exists(/databases/$(database)/documents/publicPhoneIdentities/$(phoneNumber))
+          || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'username', 'name', 'phone', 'updatedAt'
+        ])
+        && (!('name' in request.resource.data)
+          || (request.resource.data.name is string && request.resource.data.name.size() <= 120))
+        && (!('username' in request.resource.data)
+          || (request.resource.data.username is string && request.resource.data.username.size() <= 80))
+        && (!('phone' in request.resource.data)
+          || (request.resource.data.phone is string && request.resource.data.phone.size() <= 20));
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid;
     }
 
     match /userPresence/{userId} {
-      allow read: if signedIn();
+      allow get: if signedIn();
+      allow list: if false;
       allow create, update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([

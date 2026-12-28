@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
+function isSafeMediaUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return false;
+  return /^(https:|blob:)/i.test(raw);
+}
+
 export default function SpecialMessageCard({
   message,
   isOutgoing,
@@ -78,8 +84,8 @@ export default function SpecialMessageCard({
         <div><span>Vault Document</span><strong>{data.title || 'Document'}</strong><small>{data.fileType || 'File'} · {data.size || 'Ready'} · {sourceLabel}</small></div>
         {uploadPanel}
         <div className="specialCardActions">
-          {data.url ? <a href={data.url} target="_blank" rel="noopener noreferrer">Preview</a> : <button type="button" disabled>Preview unavailable</button>}
-          {data.url ? <a href={data.url} download={data.title}>Download</a> : <button type="button" disabled>Download unavailable</button>}
+          {isSafeMediaUrl(data.url) ? <a href={data.url} target="_blank" rel="noopener noreferrer">Preview</a> : <button type="button" disabled>Preview unavailable</button>}
+          {isSafeMediaUrl(data.url) ? <a href={data.url} download={data.title}>Download</a> : <button type="button" disabled>Download unavailable</button>}
         </div>
       </div>
     );
@@ -92,8 +98,8 @@ export default function SpecialMessageCard({
         <div><span>{data.mode || 'Image'}</span><strong>{data.title || 'Shared image'}</strong><small>{data.quality || 'Simple'} · {sourceLabel}</small></div>
         {uploadPanel}
         <div className="specialCardActions">
-          {data.url ? <a href={data.url} target="_blank" rel="noopener noreferrer">Preview</a> : <button type="button" disabled>Preview unavailable</button>}
-          {data.url ? <a href={data.url} download={data.title}>Download</a> : null}
+          {isSafeMediaUrl(data.url) ? <a href={data.url} target="_blank" rel="noopener noreferrer">Preview</a> : <button type="button" disabled>Preview unavailable</button>}
+          {isSafeMediaUrl(data.url) ? <a href={data.url} download={data.title}>Download</a> : null}
         </div>
       </div>
     );

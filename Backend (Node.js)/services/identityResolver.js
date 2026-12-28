@@ -37,13 +37,14 @@ function keyFor(type, value) {
   return crypto.createHmac('sha256', HMAC_SECRET).update(`${type}:${normalize(type, value)}`).digest('hex');
 }
 
+const { enforceRateLimit } = require('./requestSecurity');
+
 function rateLimit(req) {
-  const now = Date.now();
-  const key = req.socket?.remoteAddress || 'unknown';
-  const recent = (attempts.get(key) || []).filter((timestamp) => now - timestamp < 60_000);
-  recent.push(now);
-  attempts.set(key, recent);
-  if (recent.length > RATE_LIMIT_MAX) throw new Error('Too many identity requests. Try again shortly.');
+  enforceRateLimit(req, 'identity-resolver', {
+    scope: 'identity',
+    maximum: RATE_LIMIT_MAX,
+    windowMs: 60_000,
+  });
 }
 
 async function lookup(type, value) {

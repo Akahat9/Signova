@@ -655,8 +655,8 @@ export default function ContactProfileModal({
                           </strong>
                           <small style={{ color: '#64748b' }}>{doc.fileSize || 'Encrypted File'}</small>
                         </div>
-                        {doc.documentUrl && (
-                          <a href={doc.documentUrl} target="_blank" rel="noreferrer" className="modernSmallLink">
+                        {doc.documentUrl && /^(https:|blob:)/i.test(String(doc.documentUrl).trim()) && (
+                          <a href={doc.documentUrl} target="_blank" rel="noopener noreferrer" className="modernSmallLink">
                             Download
                           </a>
                         )}

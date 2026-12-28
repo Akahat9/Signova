@@ -44,7 +44,7 @@ async function handler(req, res) {
   if (req.method === 'GET' && (path === '/health' || path === '/api/health')) {
     try {
       const [aiHealth, mongo, redis, postgres] = await Promise.all([
-        health().catch((error) => ({ data: { status: 'offline', error: error.message } })),
+        health().catch(() => ({ data: { status: 'offline' } })),
         mongoHealth().catch(() => ({ configured: false, status: 'unavailable' })),
         redisHealth().catch(() => ({ configured: false, status: 'unavailable' })),
         postgresHealth().catch(() => ({ configured: false, status: 'unavailable' })),
@@ -60,12 +60,12 @@ async function handler(req, res) {
         postgres,
         s3: s3Health(),
       });
-    } catch (error) {
+    } catch {
       sendJson(res, 200, {
         service: 'Signova Backend',
         apiSource: 'backend',
         status: 'degraded',
-        ai: { status: 'offline', error: error.message },
+        ai: { status: 'offline' },
         mongo: { configured: false, status: 'error' },
       });
     }

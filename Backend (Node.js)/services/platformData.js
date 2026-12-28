@@ -3,6 +3,7 @@ const { readJson, sendJson } = require('./aiClient');
 const { getFirebaseAdmin, verifyFirebaseRequest } = require('./firebaseAdmin');
 const { getMongoDatabase, mongoHealth } = require('./mongoClient');
 const { isPostgresConfigured, postgresHealth, query: pgQuery } = require('./postgresClient');
+const { enforceRateLimitDistributed } = require('./requestSecurity');
 
 const SIGN_TYPES = new Set(['letter', 'word', 'sentence']);
 const SIGN_STATUSES = new Set(['draft', 'published', 'archived']);
@@ -90,6 +91,9 @@ async function handleCommunityPostReportWithDependencies(req, res, dependencies 
   const ensurePostExists = dependencies.assertCommunityPostExists || assertCommunityPostExists;
   try {
     const token = await authenticate(req);
+    if (!dependencies.getMongoDatabase) {
+      await enforceRateLimitDistributed(req, token.uid, { scope: 'community-report', maximum: 20 });
+    }
     const document = buildModerationCase(await parseJson(req), token.uid);
     await ensurePostExists(document.postId);
     if (!dependencies.getMongoDatabase && isPostgresConfigured()) {
@@ -132,6 +136,7 @@ async function handleCommunityPostReportWithDependencies(req, res, dependencies 
 async function handleCreateCommunitySign(req, res) {
   try {
     const token = await verifyFirebaseRequest(req);
+    await enforceRateLimitDistributed(req, token.uid, { scope: 'community-sign-create', maximum: 30 });
     const payload = await readJson(req);
     const type = cleanText(payload.type, 20).toLowerCase();
     const status = 'draft';
@@ -164,16 +169,18 @@ async function handleCreateCommunitySign(req, res) {
       publishedAt: null,
     };
     if (isPostgresConfigured()) {
-      await pgQuery(
-        `INSERT INTO community_signs (id, author_uid, label, sign, language, hint, visibility, allow_ai_training)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      const result = await pgQuery(
+        `INSERT INTO community_signs (id, author_uid, label, sign, language, hint, visibility, allow_ai_training, status, verification_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', 'pending')
          ON CONFLICT (id) DO UPDATE SET
            label = EXCLUDED.label,
            sign = EXCLUDED.sign,
            language = EXCLUDED.language,
            hint = EXCLUDED.hint,
            visibility = EXCLUDED.visibility,
-           allow_ai_training = EXCLUDED.allow_ai_training`,
+           allow_ai_training = EXCLUDED.allow_ai_training
+         WHERE community_signs.author_uid = EXCLUDED.author_uid
+         RETURNING id`,
         [
           document.signId,
           token.uid,
@@ -185,6 +192,10 @@ async function handleCreateCommunitySign(req, res) {
           document.trainingConsent,
         ],
       );
+      if (!result.rowCount) {
+        sendJson(res, 403, { error: 'Forbidden: sign belongs to another author' });
+        return;
+      }
       sendJson(res, 201, {
         signId: document.signId,
         status: document.status,
@@ -217,6 +228,8 @@ async function handleListCommunitySigns(req, res, url) {
         `SELECT id AS "signId", label, sign AS title, language AS "languageFamily", hint AS meaning, visibility, created_at AS "createdAt"
          FROM community_signs
          WHERE LOWER(visibility) IN ('public', 'community')
+           AND LOWER(status) = 'published'
+           AND LOWER(verification_status) = 'approved'
          ORDER BY created_at DESC
          LIMIT $1`,
         [limit],
@@ -252,6 +265,7 @@ async function handleListCommunitySigns(req, res, url) {
 async function handleAiFeedback(req, res) {
   try {
     const token = await verifyFirebaseRequest(req);
+    await enforceRateLimitDistributed(req, token.uid, { scope: 'ai-feedback', maximum: 30 });
     const payload = await readJson(req);
     const label = cleanText(payload.label, 120);
     if (!label) {

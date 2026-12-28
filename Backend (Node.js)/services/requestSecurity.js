@@ -5,11 +5,15 @@ const buckets = new Map();
 const MAX_BUCKETS = Number(process.env.SIGNOVA_RATE_LIMIT_MAX_BUCKETS || 20_000);
 
 function resolveClientIp(req) {
-  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
-  if (cfIp) return cfIp;
-  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  if (forwarded) return forwarded;
-  return req.socket?.remoteAddress || 'unknown';
+  const trustProxy = process.env.SIGNOVA_TRUST_PROXY === 'true' || process.env.TRUST_PROXY === 'true';
+  const remoteAddress = String(req.socket?.remoteAddress || 'unknown');
+  if (trustProxy) {
+    const cfIp = String(req.headers?.['cf-connecting-ip'] || '').trim();
+    if (cfIp) return cfIp;
+    const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+    if (forwarded) return forwarded;
+  }
+  return remoteAddress;
 }
 
 function clientKey(req, identity = 'anonymous') {

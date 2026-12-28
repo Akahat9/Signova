@@ -46,15 +46,15 @@ async function handleUpsertProfile(req, res) {
     const phone = cleanText(body.phone, 40);
     const showNumber = Boolean(body.showNumber);
     const privacySettings = body.privacySettings && typeof body.privacySettings === 'object' ? body.privacySettings : {};
-    const subscriptionTier = cleanText(body.subscriptionTier || 'free', 40) || 'free';
     const learningProgress = body.learningProgress && typeof body.learningProgress === 'object' ? body.learningProgress : {};
 
+    // subscription_tier is authoritative billing state — never accept it from client payloads.
     const result = await pgQuery(
       `INSERT INTO user_profiles (
          uid, name, username, email, phone, show_number,
-         privacy_settings, subscription_tier, learning_progress, updated_at
+         privacy_settings, learning_progress, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, NOW())
        ON CONFLICT (uid) DO UPDATE SET
          name = COALESCE(NULLIF(EXCLUDED.name, ''), user_profiles.name),
          username = COALESCE(NULLIF(EXCLUDED.username, ''), user_profiles.username),
@@ -62,7 +62,6 @@ async function handleUpsertProfile(req, res) {
          phone = COALESCE(NULLIF(EXCLUDED.phone, ''), user_profiles.phone),
          show_number = EXCLUDED.show_number,
          privacy_settings = user_profiles.privacy_settings || EXCLUDED.privacy_settings,
-         subscription_tier = COALESCE(NULLIF(EXCLUDED.subscription_tier, ''), user_profiles.subscription_tier),
          learning_progress = user_profiles.learning_progress || EXCLUDED.learning_progress,
          updated_at = NOW()
        RETURNING uid, name, username, email, phone, show_number AS "showNumber",
@@ -76,7 +75,6 @@ async function handleUpsertProfile(req, res) {
         phone,
         showNumber,
         JSON.stringify(privacySettings),
-        subscriptionTier,
         JSON.stringify(learningProgress),
       ],
     );
@@ -142,10 +140,15 @@ async function handleUpsertContact(req, res) {
          show_number = EXCLUDED.show_number,
          metadata = contacts.metadata || EXCLUDED.metadata,
          updated_at = NOW()
+       WHERE contacts.owner_uid = EXCLUDED.owner_uid
        RETURNING id, contact_uid AS "firebaseUid", name, username, phone AS number,
                  show_number AS "showNumber", metadata, updated_at AS "updatedAt"`,
       [id, token.uid, contactUid, name, username, phone, showNumber, JSON.stringify(metadata)],
     );
+    if (!result.rowCount) {
+      sendJson(res, 403, { error: 'Forbidden: contact belongs to another account' });
+      return;
+    }
     sendJson(res, 200, { saved: true, contact: result.rows[0] });
   } catch (error) {
     if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));

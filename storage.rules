@@ -7,13 +7,19 @@ service firebase.storage {
     }
 
     function safeImage() {
-      return request.resource.size < 10 * 1024 * 1024
+      return request.resource.size > 0
+        && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
     function safeMedia() {
-      return request.resource.size < 100 * 1024 * 1024
+      return request.resource.size > 0
+        && request.resource.size < 100 * 1024 * 1024
         && request.resource.contentType.matches('(video|audio)/(mp4|mpeg|webm|ogg|wav)');
+    }
+
+    function safeFileName(name) {
+      return name.matches('^[A-Za-z0-9._-]{1,160}$');
     }
 
     function safeChatAttachment() {
@@ -31,6 +37,7 @@ service firebase.storage {
       allow read: if true;
       allow create, update: if verifiedUser()
         && request.auth.uid == userId
+        && safeFileName(fileName)
         && safeImage();
       allow delete: if verifiedUser() && request.auth.uid == userId;
     }
@@ -39,15 +46,18 @@ service firebase.storage {
       allow read: if verifiedUser() && request.auth.uid == userId;
       allow create, update: if verifiedUser()
         && request.auth.uid == userId
+        && safeFileName(fileName)
         && (safeImage() || safeMedia());
       allow delete: if verifiedUser() && request.auth.uid == userId;
     }
 
     match /community/{userId}/{fileName} {
       allow read: if true;
-      allow create, update: if verifiedUser()
+      allow create: if verifiedUser()
         && request.auth.uid == userId
+        && safeFileName(fileName)
         && (safeImage() || safeMedia());
+      allow update: if false;
       allow delete: if verifiedUser() && request.auth.uid == userId;
     }
 

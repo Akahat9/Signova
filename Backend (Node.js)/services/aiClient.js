@@ -164,31 +164,31 @@ async function health() {
     headers: aiHeaders(),
     signal: AbortSignal.timeout(AI_TIMEOUT_MS),
   });
-  const data = await response.json();
+  const data = await readAiResponse(response);
   return { statusCode: response.status, data };
 }
 
 async function signs() {
   const response = await fetch(`${AI_BASE_URL}/signs`, { headers: aiHeaders(), signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
-  const data = await response.json();
+  const data = await readAiResponse(response);
   return { statusCode: response.status, data };
 }
 
 async function metrics() {
   const response = await fetch(`${AI_BASE_URL}/metrics`, { headers: aiHeaders(), signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
-  const data = await response.json();
+  const data = await readAiResponse(response);
   return { statusCode: response.status, data };
 }
 
 async function wholebodyMetrics() {
   const response = await fetch(`${AI_BASE_URL}/wholebody/metrics`, { headers: aiHeaders(), signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
-  const data = await response.json();
+  const data = await readAiResponse(response);
   return { statusCode: response.status, data };
 }
 
 async function predictionTelemetry() {
   const response = await fetch(`${AI_BASE_URL}/prediction-telemetry`, { headers: aiHeaders(), signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
-  const data = await response.json();
+  const data = await readAiResponse(response);
   return { statusCode: response.status, data };
 }
 

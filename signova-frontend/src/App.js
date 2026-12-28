@@ -2168,7 +2168,10 @@ function App() {
               : remoteMessages;
             const decryptedMessages = await Promise.all(visibleRemoteMessages.map(async (msg) => {
               if (!msg?.text || !String(msg.text).startsWith('__e2ee_v1__:')) return msg;
-              const decrypted = await decryptRealtimeText(activeSession, msg.text);
+              const decrypted = await decryptRealtimeText(activeSession, msg.text, {
+                conversationId: chatId,
+                messageId: msg.id,
+              });
               return { ...msg, text: decrypted.text, encrypted: decrypted.encrypted };
             }));
             if (cancelled) return;
@@ -2666,11 +2669,17 @@ function App() {
         return;
       }
       try {
+        const scopedSession = activeE2EESessionRef.current?.contactId === message.contactId
+          ? activeE2EESessionRef.current
+          : null;
+        const encryptedEdit = scopedSession?.available
+          ? await encryptRealtimeText(scopedSession, realtimeChatId, message.id, cleanText)
+          : { text: cleanText, encrypted: false };
         await markDirectMessageEdited({
           firestore: firestoreDb,
           chatId: realtimeChatId,
           messageId: message.id,
-          text: cleanText,
+          text: encryptedEdit.text,
         });
       } catch (error) {
         setStatus(`Edit failed: ${error?.message || 'try again'}`);
@@ -2752,27 +2761,46 @@ function App() {
         item.id === messageId ? { ...item, status: 'sending', liveActivity: 'Retrying through Firebase chat', transport: 'firestore-pending' } : item
       )));
       try {
+        const scopedSession = activeE2EESessionRef.current?.contactId === message.contactId
+          ? activeE2EESessionRef.current
+          : null;
+        const e2eeRetryPayload = scopedSession?.available
+          ? await encryptRealtimeText(scopedSession, retryChatId, messageId, message.text)
+          : { text: message.text, encrypted: false };
         await sendDirectTextMessage({
           firestore: firestoreDb,
           chatId: retryChatId,
           senderUid: authenticatedFirebaseUser.uid,
-          text: message.text,
+          text: e2eeRetryPayload.text,
           messageId,
         });
         setMessages((items) => items.map((item) => (
-          item.id === messageId ? { ...item, status: 'sent', liveActivity: 'Sent through Firebase chat', transport: 'firestore-pending' } : item
+          item.id === messageId
+            ? {
+              ...item,
+              status: 'sent',
+              encrypted: e2eeRetryPayload.encrypted,
+              liveActivity: e2eeRetryPayload.encrypted ? 'Sent with Signova E2EE' : 'Sent through Firebase chat',
+              transport: 'firestore-pending',
+            }
+            : item
         )));
         setStatus('Message resent through Firebase chat');
       } catch (error) {
         let queued = null;
         try {
-          queued = enqueueDirectMessage(typeof window === 'undefined' ? null : window.localStorage, authenticatedFirebaseUser.uid, {
-            senderUid: authenticatedFirebaseUser.uid,
-            contactId: message.contactId,
-            chatId: retryChatId,
-            messageId,
-            text: message.text,
-          });
+          const scopedSession = activeE2EESessionRef.current?.contactId === message.contactId
+            ? activeE2EESessionRef.current
+            : null;
+          if (!scopedSession?.available) {
+            queued = enqueueDirectMessage(typeof window === 'undefined' ? null : window.localStorage, authenticatedFirebaseUser.uid, {
+              senderUid: authenticatedFirebaseUser.uid,
+              contactId: message.contactId,
+              chatId: retryChatId,
+              messageId,
+              text: message.text,
+            });
+          }
         } catch {
           queued = null;
         }

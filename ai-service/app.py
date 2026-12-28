@@ -54,10 +54,14 @@ app.add_middleware(
 )
 
 
+import hmac
+
 def _is_authorized(request: Request) -> bool:
     if not AI_SERVICE_TOKEN:
         return HOST in {"127.0.0.1", "localhost", "::1"}
-    return request.headers.get("authorization") == f"Bearer {AI_SERVICE_TOKEN}"
+    actual = request.headers.get("authorization") or ""
+    expected = f"Bearer {AI_SERVICE_TOKEN}"
+    return hmac.compare_digest(actual.encode("utf-8"), expected.encode("utf-8"))
 
 
 @app.middleware("http")
@@ -73,13 +77,14 @@ async def signova_observability_and_security(request: Request, call_next):
         parent_context=parent_ctx,
     ) as http_span:
         if request.method == "OPTIONS":
-            response = JSONResponse(status_code=200, content={"ok": True})
+            # Let CORSMiddleware attach proper preflight headers
+            response = await call_next(request)
         elif path != "/health" and not _is_authorized(request):
             response = JSONResponse(status_code=401, content={"error": "Authentication required"})
         else:
             content_length = request.headers.get("content-length")
             if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BYTES:
-                response = JSONResponse(status_code=400, content={"error": "Request body is too large"})
+                response = JSONResponse(status_code=413, content={"error": "Request body is too large"})
             else:
                 response = await call_next(request)
 
@@ -92,11 +97,12 @@ async def signova_observability_and_security(request: Request, call_next):
             round((time.perf_counter() - started_at) * 1000.0, 2),
         )
         request_id = request.headers.get("x-request-id", "")
-        if request_id and len(request_id) <= 128:
+        if request_id and len(request_id) <= 128 and all(ch.isalnum() or ch in "._:-" for ch in request_id):
             response.headers["X-Request-Id"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Cache-Control"] = "no-store"
         return response
 

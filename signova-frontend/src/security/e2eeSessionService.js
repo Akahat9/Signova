@@ -16,6 +16,15 @@ const sequenceCounters = new Map();
 const derivedSessionCache = new Map();
 const localIdentityCache = new Map();
 
+function secureRandomToken(bytes = 12) {
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const buf = new Uint8Array(bytes);
+    window.crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Date.now().toString(36);
+}
+
 function getOrCreateDeviceId(uid) {
   const storageKey = `signova:e2ee:deviceId:${uid}`;
   try {
@@ -24,7 +33,7 @@ function getOrCreateDeviceId(uid) {
   } catch {
     // ignore storage errors
   }
-  const generated = `web-${window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
+  const generated = `web-${window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${secureRandomToken(8)}`}`;
   try {
     window.localStorage?.setItem(storageKey, generated);
   } catch {
@@ -130,7 +139,7 @@ export async function encryptRealtimeText(session, chatId, messageId, plaintext)
   );
   const wrapped = `${E2EE_TEXT_PREFIX}${JSON.stringify(envelope)}`;
   if (wrapped.length > 3950) {
-    return { text: String(plaintext).slice(0, 4000), encrypted: false };
+    throw new Error('Encrypted message exceeds the 4000-character limit. Please send a shorter message.');
   }
   return {
     text: wrapped,
@@ -138,7 +147,7 @@ export async function encryptRealtimeText(session, chatId, messageId, plaintext)
   };
 }
 
-export async function decryptRealtimeText(session, rawText) {
+export async function decryptRealtimeText(session, rawText, expectedMetadata = {}) {
   const value = String(rawText || '');
   if (!value.startsWith(E2EE_TEXT_PREFIX)) {
     return { text: value, encrypted: false };
@@ -148,6 +157,13 @@ export async function decryptRealtimeText(session, rawText) {
   }
   try {
     const envelope = JSON.parse(value.slice(E2EE_TEXT_PREFIX.length));
+    const meta = envelope?.metadata || {};
+    if (expectedMetadata.conversationId && meta.conversationId && meta.conversationId !== expectedMetadata.conversationId) {
+      return { text: '🔒 Encrypted message (conversation mismatch)', encrypted: true, decryptError: true };
+    }
+    if (expectedMetadata.messageId && meta.messageId && meta.messageId !== expectedMetadata.messageId) {
+      return { text: '🔒 Encrypted message (message ID mismatch)', encrypted: true, decryptError: true };
+    }
     const plaintext = await decryptMessageEnvelope(session.key, envelope, window.crypto);
     return { text: plaintext, encrypted: true, decryptError: false };
   } catch {

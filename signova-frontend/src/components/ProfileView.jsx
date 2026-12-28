@@ -67,12 +67,9 @@ export default function ProfileView({
   const [checkoutModalPlan, setCheckoutModalPlan] = useState(null);
 
   const handleCheckoutSuccess = (completedPlan) => {
-    updateSetting('account', 'proPlan', completedPlan.name);
-    updateSetting('account', 'isPro', true);
-    updateSetting('account', 'proStatus', 'active');
-    setProFeedbackToast(`🎉 Payment successful (₹${completedPlan.price})! Subscribed to ${completedPlan.name}.`);
-    setTimeout(() => setProFeedbackToast(''), 5000);
-    // 3. Play celebratory Signova intro animation on Pro activation
+    // Client-side checkout is preview-only until verified by a server-side payment webhook.
+    setProFeedbackToast(`Checkout preview completed for ${completedPlan.name} (₹${completedPlan.price}). Live billing requires server verification.`);
+    setTimeout(() => setProFeedbackToast(''), 6000);
     if (onPlaySignovaIntro) {
       onPlaySignovaIntro();
     }
