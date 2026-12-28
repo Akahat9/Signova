@@ -1443,7 +1443,355 @@ export default function SettingsView({
             </div>
           </div>
 
-          {/* 12. Data, Storage & Backup Section */}
+          {/* 12. Community Workspace Settings Section */}
+          <div
+            data-setting-section="communitySettings"
+            className={`settingsGroup settingsDetailGroup ${isSectionActive('communitySettings') ? 'activeSettingsDetail' : ''}`}
+          >
+            <div className="settingsGroupHeader">
+              <span className="settingsIcon settingsIcon-communitySettings">
+                <SettingsCategoryIcon id="communitySettings" />
+              </span>
+              <div>
+                <strong>Community Workspace</strong>
+                <small>Customize your Community feed, post privacy, comments, media playback, and safety filters.</small>
+              </div>
+            </div>
+
+            <div className="settingsSectionCard">
+              <div className="settingsCardHeader">
+                <h4>Feed & Discovery</h4>
+                <span className="settingsCardBadge">Community Feed</span>
+              </div>
+              <div className="settingsCardBody">
+                <div className="settingsGrid twoColumns">
+                  <label className="settingField">
+                    <span>Default Feed Sorting</span>
+                    <select
+                      value={settings.community?.defaultFeedSort || 'latest'}
+                      onChange={(event) => updateSetting('community', 'defaultFeedSort', event.target.value)}
+                    >
+                      <option value="latest">Latest Sign Posts First</option>
+                      <option value="popular">Most Popular & Trending</option>
+                      <option value="following">People You Follow</option>
+                    </select>
+                  </label>
+
+                  <label className="settingField">
+                    <span>Default Post Visibility</span>
+                    <select
+                      value={settings.community?.postVisibility || 'public'}
+                      onChange={(event) => updateSetting('community', 'postVisibility', event.target.value)}
+                    >
+                      <option value="public">Public (Everyone on Signova)</option>
+                      <option value="followers">Followers Only</option>
+                      <option value="private">Private Drafts Only</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.community?.autoplayVideos)}
+                    onChange={(event) => updateSetting('community', 'autoplayVideos', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Autoplay Sign Reels & Videos</strong>
+                    <small>Automatically preview muted sign clips while scrolling the feed.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.community?.showSignCaptions !== false}
+                    onChange={(event) => updateSetting('community', 'showSignCaptions', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Always Show Sign Captions & Gloss</strong>
+                    <small>Display translated text and learning tips directly over community sign videos.</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="settingsSectionCard">
+              <div className="settingsCardHeader">
+                <h4>Interactions & Safety Moderation</h4>
+                <span className="settingsCardBadge">Privacy Controls</span>
+              </div>
+              <div className="settingsCardBody">
+                <div className="settingsGrid twoColumns">
+                  <label className="settingField">
+                    <span>Who Can Comment on Your Posts</span>
+                    <select
+                      value={settings.community?.commentPermission || 'everyone'}
+                      onChange={(event) => updateSetting('community', 'commentPermission', event.target.value)}
+                    >
+                      <option value="everyone">Everyone</option>
+                      <option value="followers">Followers & Mutual Contacts</option>
+                      <option value="disabled">Comments Disabled</option>
+                    </select>
+                  </label>
+
+                  <label className="settingField">
+                    <span>Content Moderation Level</span>
+                    <select
+                      value={settings.community?.moderationLevel || 'balanced'}
+                      onChange={(event) => updateSetting('community', 'moderationLevel', event.target.value)}
+                    >
+                      <option value="strict">Strict (Safest for Learners)</option>
+                      <option value="balanced">Balanced (Recommended)</option>
+                      <option value="relaxed">Relaxed (Minimal Filtering)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.community?.hideSensitiveContent !== false}
+                    onChange={(event) => updateSetting('community', 'hideSensitiveContent', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Hide Sensitive or Unverified Clips</strong>
+                    <small>Blur potentially sensitive posts until you explicitly tap to view.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.community?.allowDirectFromPosts !== false}
+                    onChange={(event) => updateSetting('community', 'allowDirectFromPosts', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Allow Direct Messages from Posts</strong>
+                    <small>Let community members start a chat directly from your published sign posts.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.community?.showCommunityBadges !== false}
+                    onChange={(event) => updateSetting('community', 'showCommunityBadges', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Show Profile & Learning Badges</strong>
+                    <small>Display your role (Learner, Interpreter, Educator) on posts and comments.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.privacy?.communityPublicProfile !== false}
+                    onChange={(event) => updateSetting('privacy', 'communityPublicProfile', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Public Community Profile</strong>
+                    <small>Allow other learners to discover your profile card and follow your signs.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.community?.notifyMentionsAndLikes !== false}
+                    onChange={(event) => updateSetting('community', 'notifyMentionsAndLikes', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Likes, Mentions & Follower Alerts</strong>
+                    <small>Get notified when someone reacts to, saves, or comments on your sign posts.</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="settingsSupportList">
+              <button type="button" onClick={() => openPanel?.('community')}>
+                Open Community Workspace
+                <span>›</span>
+              </button>
+              <button type="button" onClick={() => setActiveSettingsSection('security')}>
+                Review Privacy & Phone Visibility
+                <span>›</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 13. Library Workspace Settings Section */}
+          <div
+            data-setting-section="librarySettings"
+            className={`settingsGroup settingsDetailGroup ${isSectionActive('librarySettings') ? 'activeSettingsDetail' : ''}`}
+          >
+            <div className="settingsGroupHeader">
+              <span className="settingsIcon settingsIcon-librarySettings">
+                <SettingsCategoryIcon id="librarySettings" />
+              </span>
+              <div>
+                <strong>Library Workspace</strong>
+                <small>Manage ISL/ASL sign books, demo playback speed, gloss labels, and offline saved signs.</small>
+              </div>
+            </div>
+
+            <div className="settingsSectionCard">
+              <div className="settingsCardHeader">
+                <h4>Books & Display Preferences</h4>
+                <span className="settingsCardBadge">Sign Dictionary</span>
+              </div>
+              <div className="settingsCardBody">
+                <div className="settingsGrid twoColumns">
+                  <label className="settingField">
+                    <span>Default Sign Language Filter</span>
+                    <select
+                      value={settings.library?.defaultDialect || 'all'}
+                      onChange={(event) => updateSetting('library', 'defaultDialect', event.target.value)}
+                    >
+                      <option value="all">All Sign Languages (ISL + ASL)</option>
+                      <option value="ISL">Indian Sign Language (ISL Only)</option>
+                      <option value="ASL">American Sign Language (ASL Only)</option>
+                    </select>
+                  </label>
+
+                  <label className="settingField">
+                    <span>Library Layout View</span>
+                    <select
+                      value={settings.library?.defaultView || 'grid'}
+                      onChange={(event) => updateSetting('library', 'defaultView', event.target.value)}
+                    >
+                      <option value="grid">Visual Book Grid</option>
+                      <option value="list">Compact Reference List</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.library?.showGlossLabels !== false}
+                    onChange={(event) => updateSetting('library', 'showGlossLabels', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Show Sign Gloss Labels</strong>
+                    <small>Display grammatical gloss notation alongside translated English/Hindi phrases.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.library?.showConfidenceTips !== false}
+                    onChange={(event) => updateSetting('library', 'showConfidenceTips', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Show Hand-Shape & Posture Hints</strong>
+                    <small>Include beginner practice tips and common mistake notes on every sign page.</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="settingsSectionCard">
+              <div className="settingsCardHeader">
+                <h4>Demo Playback & Offline Storage</h4>
+                <span className="settingsCardBadge">Learning Media</span>
+              </div>
+              <div className="settingsCardBody">
+                <div className="settingsGrid twoColumns">
+                  <label className="settingField">
+                    <span>Default Demo Playback Speed</span>
+                    <select
+                      value={settings.library?.playbackSpeed || '1'}
+                      onChange={(event) => updateSetting('library', 'playbackSpeed', event.target.value)}
+                    >
+                      <option value="0.5">0.5× (Slow Motion Study)</option>
+                      <option value="0.75">0.75× (Guided Practice)</option>
+                      <option value="1">1.0× (Natural Speed)</option>
+                      <option value="1.25">1.25× (Quick Review)</option>
+                      <option value="1.5">1.5× (Fast Recap)</option>
+                    </select>
+                  </label>
+
+                  <label className="settingField">
+                    <span>Reference Video Quality</span>
+                    <select
+                      value={settings.library?.videoQuality || 'auto'}
+                      onChange={(event) => updateSetting('library', 'videoQuality', event.target.value)}
+                    >
+                      <option value="auto">Auto (Adapt to Network)</option>
+                      <option value="480p">480p (Data Saver)</option>
+                      <option value="720p">720p (HD Clear)</option>
+                      <option value="1080p">1080p (Full HD Precision)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.library?.autoLoopDemos !== false}
+                    onChange={(event) => updateSetting('library', 'autoLoopDemos', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Auto-Loop Sign Demonstrations</strong>
+                    <small>Continuously repeat the current sign clip so you can mirror it hands-free.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.library?.preloadNextLesson)}
+                    onChange={(event) => updateSetting('library', 'preloadNextLesson', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Preload Next Lesson Media</strong>
+                    <small>Cache the upcoming book page in advance for instant zero-lag flipping.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.library?.syncSavedSigns !== false}
+                    onChange={(event) => updateSetting('library', 'syncSavedSigns', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Sync Saved Signs Across Devices</strong>
+                    <small>Keep your bookmarked words and reading progress synced with your account.</small>
+                  </span>
+                </label>
+
+                <label className="settingSwitch">
+                  <input
+                    type="checkbox"
+                    checked={settings.library?.offlineBookmarks !== false}
+                    onChange={(event) => updateSetting('library', 'offlineBookmarks', event.target.checked)}
+                  />
+                  <span>
+                    <strong>Keep Bookmarks Available Offline</strong>
+                    <small>Store bookmarked sign definitions locally for practice without internet.</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="settingsSupportList">
+              <button type="button" onClick={() => openPanel?.('library')}>
+                Open Library Workspace
+                <span>›</span>
+              </button>
+              <button type="button" onClick={() => setActiveSettingsSection('device')}>
+                Manage Offline Dictionary Cache
+                <span>›</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 14. Data, Storage & Backup Section */}
           <div
             data-setting-section="device"
             className={`settingsGroup settingsDetailGroup ${isSectionActive('device') || isSectionActive('backup') ? 'activeSettingsDetail' : ''}`}

@@ -344,6 +344,30 @@ const CONTEXT_CONTENT = {
     ],
     action: 'View System Health',
   },
+  communitySettings: {
+    id: 'communitySettings',
+    title: 'Community Workspace',
+    detail: 'Control who can see your posts, comment, send messages from reels, and how feed moderation behaves.',
+    sections: [
+      ['Feed Visibility', 'Public / Followers / Private', 'Configurable'],
+      ['Safety Filter', 'Sensitive content protection', 'Active'],
+      ['Media Playback', 'Captions & autoplay preferences', 'Ready'],
+      ['Profile Badges', 'Public identity visibility', 'Configurable'],
+    ],
+    action: 'Open Community',
+  },
+  librarySettings: {
+    id: 'librarySettings',
+    title: 'Library Workspace',
+    detail: 'Personalize ISL/ASL sign books, demo playback speed, gloss labels, and offline bookmark sync.',
+    sections: [
+      ['Sign Books', 'Word & Sentence level library', 'Ready'],
+      ['Offline Sync', 'Bookmark & progress cache', 'Active'],
+      ['Demo Player', 'Looping, speed & video quality', 'Configurable'],
+      ['Gloss Hints', 'Beginner-friendly sign breakdowns', 'Enabled'],
+    ],
+    action: 'Open Library',
+  },
 };
 
 function resolveContext(activeSection) {

@@ -4,7 +4,8 @@ export const SIGNOVA_SETTINGS_WORKSPACE_ID = 'settings';
 
 const WORKSPACE_PREFERENCE_GROUPS = Object.freeze([
   'camera', 'microphone', 'translation', 'lighting', 'filters', 'display',
-  'security', 'notifications', 'ai', 'privacy', 'feedback', 'practice', 'device',
+  'security', 'notifications', 'ai', 'privacy', 'feedback', 'practice',
+  'device', 'community', 'library',
 ]);
 const ACCOUNT_PREFERENCE_KEYS = Object.freeze([
   'phone', 'city', 'country', 'preferredLanguage', 'about', 'userType',
@@ -27,6 +28,14 @@ const SETTINGS_ENUMS = Object.freeze({
   'ai.performanceMode': ['lowLatency', 'balanced', 'highAccuracy'],
   'ai.model': ['asl', 'isl', 'mixed', 'asl_top300', 'asl_top500', 'basic'],
   'practice.difficulty': ['beginner', 'intermediate', 'advanced'],
+  'community.defaultFeedSort': ['latest', 'popular', 'following'],
+  'community.postVisibility': ['public', 'followers', 'private'],
+  'community.commentPermission': ['everyone', 'followers', 'disabled'],
+  'community.moderationLevel': ['strict', 'balanced', 'relaxed'],
+  'library.defaultDialect': ['all', 'ISL', 'ASL'],
+  'library.defaultView': ['grid', 'list'],
+  'library.videoQuality': ['auto', '720p', '1080p', '480p'],
+  'library.playbackSpeed': ['0.5', '0.75', '1', '1.25', '1.5'],
 });
 
 const SETTINGS_NUMBER_RANGES = Object.freeze({
@@ -59,6 +68,30 @@ export function createDefaultSettings(confidenceThreshold = 0.55) {
     feedback: { realTimeCorrection: true, errorHighlighting: true, learningSuggestions: true },
     practice: { difficulty: 'beginner', reminders: true, dailyGoal: 15 },
     device: { dataSaver: false, reduceMotion: false, compactMode: false, autoMediaQuality: true, offlineCache: true },
+    community: {
+      defaultFeedSort: 'latest',
+      postVisibility: 'public',
+      commentPermission: 'everyone',
+      moderationLevel: 'balanced',
+      autoplayVideos: false,
+      showSignCaptions: true,
+      allowDirectFromPosts: true,
+      showCommunityBadges: true,
+      hideSensitiveContent: true,
+      notifyMentionsAndLikes: true,
+    },
+    library: {
+      defaultDialect: 'all',
+      defaultView: 'grid',
+      videoQuality: 'auto',
+      playbackSpeed: '1',
+      autoLoopDemos: true,
+      showGlossLabels: true,
+      showConfidenceTips: true,
+      syncSavedSigns: true,
+      preloadNextLesson: false,
+      offlineBookmarks: true,
+    },
   };
 }
 
