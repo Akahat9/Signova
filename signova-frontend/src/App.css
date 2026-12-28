@@ -29413,6 +29413,38 @@ html body.signovaSettingsPage .settingSwitch input[type="checkbox"]:checked::aft
   transform: translateX(20px) !important;
 }
 
+html body.signovaSettingsPage .settingSwitch input[type="checkbox"]:active::after {
+  width: 24px !important;
+}
+
+html body.signovaSettingsPage .settingSwitch input[type="checkbox"]:checked:active::after {
+  transform: translateX(16px) !important;
+}
+
+html body.signovaSettingsPage .settingSwitch input[type="checkbox"]:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35) !important;
+}
+
+html body.signovaSettingsPage .settingRangeControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 190px;
+}
+
+html body.signovaSettingsPage .settingRangeControl input[type="range"] {
+  min-width: 130px !important;
+  max-width: 180px !important;
+  height: 6px !important;
+  padding: 0 !important;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+html body.signovaSettingsPage .settingReadOnlyPlan {
+  cursor: default !important;
+}
+
 /* 6. Refined Form Select & Input */
 html body.signovaSettingsPage .settingField select,
 html body.signovaSettingsPage .settingField input {

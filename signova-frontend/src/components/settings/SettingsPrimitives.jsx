@@ -368,13 +368,58 @@ const CONTEXT_CONTENT = {
     ],
     action: 'Open Library',
   },
+  chat: {
+    id: 'chat',
+    title: 'Messaging Preferences',
+    detail: 'Control read receipts, chat history retention, last-seen visibility, and QR contact sharing.',
+    sections: [
+      ['Direct Chat', 'Firebase real-time sync', 'Active'],
+      ['Voice Notes', 'Waveform & speed controls', 'Ready'],
+      ['History Sync', 'Local & cloud retention', 'Configurable'],
+      ['QR Connect', 'Instant verified peer add', 'Available'],
+    ],
+    action: 'Open Chats',
+  },
+  notifications: {
+    id: 'notifications',
+    title: 'Alerts & Reminders',
+    detail: 'Stay consistent with gentle sign practice nudges and milestone badges without clutter.',
+    sections: [
+      ['Practice Goal', 'Daily learning reminder', 'Configurable'],
+      ['Milestones', 'New sign category alerts', 'Ready'],
+      ['Streaks', 'Achievement celebrations', 'Active'],
+    ],
+    action: 'Open Learn Hub',
+  },
+  accessibility: {
+    id: 'accessibility',
+    title: 'Assistive Experience',
+    detail: 'Tailored contrast, reduced motion, large captions, and clear visual feedback cues.',
+    sections: [
+      ['High Contrast', 'Sharper borders & labels', 'Configurable'],
+      ['Reduce Motion', 'Calm instant transitions', 'Configurable'],
+      ['Visual Cues', 'Hand recognition highlights', 'Active'],
+    ],
+    action: 'Adjust Appearance',
+  },
+  practice: {
+    id: 'practice',
+    title: 'Learning Hub',
+    detail: 'Track daily minutes, sign difficulty level, and real-time hand-posture feedback.',
+    sections: [
+      ['Daily Target', 'Consistent practice pacing', 'Configurable'],
+      ['Difficulty', 'Beginner to Advanced paths', 'Ready'],
+      ['Mistake Hints', 'Live camera guidance', 'Active'],
+    ],
+    action: 'Start Practicing',
+  },
 };
 
 function resolveContext(activeSection) {
   return CONTEXT_CONTENT[activeSection] || CONTEXT_CONTENT.general;
 }
 
-export function SettingsContextCard({ encryptionAvailable = false, activeSection = 'general' }) {
+export function SettingsContextCard({ encryptionAvailable = false, activeSection = 'general', onAction }) {
   const content = resolveContext(activeSection);
   return (
     <aside className="settingsContextCard" aria-label="Privacy and security status">
@@ -407,7 +452,11 @@ export function SettingsContextCard({ encryptionAvailable = false, activeSection
           </li>
         ))}
       </ul>
-      <button type="button" className="settingsContextAction">
+      <button
+        type="button"
+        className="settingsContextAction"
+        onClick={() => onAction?.(activeSection)}
+      >
         <span>{content.action}</span>
         <span aria-hidden="true">›</span>
       </button>

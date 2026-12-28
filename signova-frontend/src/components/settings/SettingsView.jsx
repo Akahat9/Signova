@@ -301,24 +301,24 @@ export default function SettingsView({
               <label className="settingSwitch">
                 <input
                   type="checkbox"
-                  checked={settings.privacy.showOnlineStatus}
-                  onChange={(event) => updateSetting('privacy', 'showOnlineStatus', event.target.checked)}
+                  checked={settings.translation.enabled}
+                  onChange={(event) => updateSetting('translation', 'enabled', event.target.checked)}
                 />
                 <span>
-                  <strong>Show Online Availability</strong>
-                  <small>Allow contacts to see when you are active and ready for live calls.</small>
+                  <strong>Auto-Start Live Translation</strong>
+                  <small>Keep real-time sign recognition ready whenever your camera is active.</small>
                 </span>
               </label>
 
               <label className="settingSwitch">
                 <input
                   type="checkbox"
-                  checked={settings.privacy.readReceipts}
-                  onChange={(event) => updateSetting('privacy', 'readReceipts', event.target.checked)}
+                  checked={settings.device.autoMediaQuality}
+                  onChange={(event) => updateSetting('device', 'autoMediaQuality', event.target.checked)}
                 />
                 <span>
-                  <strong>Message Read Receipts</strong>
-                  <small>Show delivered and read checks in direct conversations.</small>
+                  <strong>Adaptive Network Quality</strong>
+                  <small>Automatically balance clarity and latency on slower connections.</small>
                 </span>
               </label>
             </div>
@@ -475,20 +475,15 @@ export default function SettingsView({
                     </select>
                   </label>
 
-                  <label className="settingField">
-                    <span>Subscription Tier</span>
-                    <select
-                      value={settings.account.subscription}
-                      onChange={(event) => updateSetting('account', 'subscription', event.target.value)}
-                    >
-                      <option>Free learning plan</option>
-                      <option>Signova Pro Trial</option>
-                      <option>Student plan</option>
-                      <option>Signova Student Pro</option>
-                      <option>Pro accessibility plan</option>
-                      <option>Signova Pro</option>
-                    </select>
-                  </label>
+                  <div className="settingField settingReadOnlyPlan">
+                    <span>
+                      <strong>Current Plan</strong>
+                      <small>Managed by verified server billing</small>
+                    </span>
+                    <span className="settingsCardBadge statusSuccessBadge">
+                      {settings.account.subscription || 'Free learning plan'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1081,25 +1076,31 @@ export default function SettingsView({
                 </span>
               </label>
 
-              <label className="settingField">
-                <span>Confidence Acceptance Filter</span>
-                <select
-                  value={Math.round((settings.translation.confidenceThreshold || 0.55) * 100)}
-                  onChange={(event) => updateSetting('translation', 'confidenceThreshold', Number(event.target.value) / 100)}
-                >
-                  <option value={50}>50% - Relaxed (Beginner Friendly)</option>
-                  <option value={55}>55% - Balanced Default</option>
-                  <option value={70}>70% - Strict Precision</option>
-                  <option value={85}>85% - Expert Only</option>
-                </select>
-              </label>
+              <div className="settingField settingRangeField">
+                <span>
+                  <strong>Confidence Acceptance Filter</strong>
+                  <small>Higher values reduce false guesses; lower values feel more responsive.</small>
+                </span>
+                <div className="settingRangeControl">
+                  <input
+                    type="range"
+                    min={30}
+                    max={90}
+                    step={5}
+                    value={Math.round((settings.translation.confidenceThreshold || 0.55) * 100)}
+                    onChange={(event) => updateSetting('translation', 'confidenceThreshold', Number(event.target.value) / 100)}
+                    aria-label="Confidence acceptance filter percentage"
+                  />
+                  <b className="settingsCardBadge">{Math.round((settings.translation.confidenceThreshold || 0.55) * 100)}%</b>
+                </div>
+              </div>
             </div>
 
             <div className="settingsGrid compactMetrics" style={{ marginTop: '14px' }}>
               <div className="metric">
                 <span>AI Core Status</span>
                 <strong>{aiMetrics?.status || 'Active'}</strong>
-                <small>Synapse Engine Port 8000</small>
+                <small>Signova Engine</small>
               </div>
               <div className="metric">
                 <span>Validation Accuracy</span>
@@ -1916,7 +1917,7 @@ export default function SettingsView({
               <div className="metric">
                 <span>AI Core Engine</span>
                 <strong>{apiConnection?.ai || 'Operational'}</strong>
-                <small>Port 8000 Synapse Service</small>
+                <small>Signova Engine (FastAPI + ONNX)</small>
               </div>
               <div className="metric">
                 <span>Sign Language Dictionary</span>
@@ -1946,6 +1947,18 @@ export default function SettingsView({
         <SettingsContextCard
           encryptionAvailable={conversationE2EE?.available}
           activeSection={activeSettingsSection || 'general'}
+          onAction={(section) => {
+            if (section === 'communitySettings') openPanel?.('community');
+            else if (section === 'librarySettings') openPanel?.('library');
+            else if (section === 'chat') openPanel?.('chats');
+            else if (section === 'practice' || section === 'notifications') openPanel?.('learn');
+            else if (section === 'camera' || section === 'ai' || section === 'translation') openPanel?.('translate');
+            else if (section === 'accessibility') setActiveSettingsSection('display');
+            else if (section === 'device') clearSignovaData?.();
+            else if (section === 'support') setActiveSettingsSection('about');
+            else if (section === 'account') setActiveSettingsSection('account');
+            else setActiveSettingsSection('security');
+          }}
         />
       </div>
     </section>

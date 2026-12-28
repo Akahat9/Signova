@@ -191,25 +191,22 @@ export function resolveWorkspaceSettings(currentSettings, workspaceRecord, confi
 
 export function buildSettingsSections(settings, { cameraEnabled = false, deviceProfile = {} } = {}) {
   return [
-    { id: 'general', group: 'Account', icon: '▦', title: 'General', detail: 'Basic app preferences' },
-    { id: 'account', group: 'Account', icon: '○', title: 'Account', detail: 'Profile and account identity' },
-    { id: 'security', group: 'Account', icon: '⌾', title: 'Privacy & Security', detail: settings.security?.twoFactorAuthorization || settings.account.twoFactor ? 'Protection and privacy controls' : 'Login, privacy, and app lock' },
+    { id: 'general', group: 'Account', icon: '▦', title: 'General', detail: 'Theme, density, and core preferences' },
+    { id: 'account', group: 'Account', icon: '○', title: 'Account', detail: 'Profile, handle, and sign identity' },
+    { id: 'security', group: 'Account', icon: '⌾', title: 'Privacy & Security', detail: settings.display?.signovaLock ? 'App lock on · Privacy controls' : 'Presence, privacy, and app lock' },
     { id: 'notifications', group: 'Preferences', icon: '⌁', title: 'Notifications', detail: settings.notifications.practiceReminders ? 'Practice reminders on' : 'Reminders off' },
     { id: 'display', group: 'Preferences', icon: '◐', title: 'Appearance', detail: settings.display.theme === 'dark' ? 'Dark mode' : settings.display.theme === 'light' ? 'Light mode' : 'System theme' },
     { id: 'translation', group: 'Preferences', icon: '◎', title: 'Language & Translation', detail: `${settings.translation.language} · ${settings.translation.mode} mode` },
-    { id: 'accessibility', group: 'Preferences', icon: '✣', title: 'Accessibility', detail: 'Text, contrast, motion, captions' },
-    { id: 'camera', group: 'Call & Chat', icon: '▣', title: 'Audio & Video', detail: cameraEnabled ? `${settings.camera.resolution} · Camera on` : 'Camera, microphone, quality' },
-    { id: 'chat', group: 'Call & Chat', icon: '▢', title: 'Chat', detail: 'Messaging and history preferences' },
-    { id: 'calls', group: 'Call & Chat', icon: '◍', title: 'Calls', detail: 'Call quality and device readiness' },
-    { id: 'ai', group: 'Call & Chat', icon: '✦', title: 'AI Settings', detail: `${settings.ai.model} · ${settings.ai.performanceMode}` },
-    { id: 'practice', group: 'Call & Chat', icon: '✓', title: 'Learning & Practice', detail: `${settings.practice.dailyGoal} min daily goal` },
-    { id: 'communitySettings', group: 'Workspace', icon: '◇', title: 'Community', detail: 'Posts, profile, moderation controls' },
-    { id: 'librarySettings', group: 'Workspace', icon: '▥', title: 'Library', detail: 'Saved signs and learning media' },
-    { id: 'device', group: 'Data & Storage', icon: '▤', title: 'Data & Storage', detail: `${deviceProfile.deviceType || 'Unknown device'} · ${deviceProfile.performance || 'Unknown performance'}` },
-    { id: 'backup', group: 'Data & Storage', icon: '↻', title: 'Backup & Sync', detail: 'Export and workspace sync status' },
-    { id: 'support', group: 'Support', icon: '?', title: 'Help & Support', detail: 'Help center and feedback' },
-    { id: 'about', group: 'Support', icon: 'i', title: 'About Signova', detail: 'Version, ownership, system health' },
-    { id: 'developer', group: 'Support', icon: '</>', title: 'Developer Options', detail: 'Diagnostics and environment status' },
+    { id: 'accessibility', group: 'Preferences', icon: '✣', title: 'Accessibility', detail: 'Contrast, motion, and caption sizing' },
+    { id: 'camera', group: 'Call & Chat', icon: '▣', title: 'Audio, Video & Calls', detail: cameraEnabled ? `${settings.camera.resolution} · Camera on` : `${settings.camera.resolution} · Camera, mic, calls` },
+    { id: 'chat', group: 'Call & Chat', icon: '▢', title: 'Chat & Messaging', detail: settings.privacy.readReceipts ? 'Read receipts on' : 'History and messaging defaults' },
+    { id: 'ai', group: 'Call & Chat', icon: '✦', title: 'AI Engine', detail: `${settings.ai.model} · ${settings.ai.performanceMode}` },
+    { id: 'practice', group: 'Call & Chat', icon: '✓', title: 'Learning & Practice', detail: `${settings.practice.dailyGoal} min · ${settings.practice.difficulty}` },
+    { id: 'communitySettings', group: 'Workspace', icon: '◇', title: 'Community', detail: `${settings.community?.defaultFeedSort || 'latest'} · ${settings.community?.postVisibility || 'public'}` },
+    { id: 'librarySettings', group: 'Workspace', icon: '▥', title: 'Library', detail: `${settings.library?.defaultDialect === 'all' ? 'ISL + ASL' : settings.library?.defaultDialect || 'ISL + ASL'} · ${settings.library?.playbackSpeed || '1'}× speed` },
+    { id: 'device', group: 'Data & Storage', icon: '▤', title: 'Data, Storage & Backup', detail: `${deviceProfile.deviceType || 'Desktop'} · Export & cache` },
+    { id: 'support', group: 'Support', icon: '?', title: 'Help & Support', detail: 'Recovery, export, and help center' },
+    { id: 'about', group: 'Support', icon: 'i', title: 'About & System Status', detail: 'Version, API health, diagnostics' },
   ];
 }
 
