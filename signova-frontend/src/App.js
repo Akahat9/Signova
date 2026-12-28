@@ -85,7 +85,7 @@ import { createLocalSessionProtectionKey, protectLocalSessionText, revealLocalSe
 import { migrateLegacyChatLockFlags } from './features/chat/localChatLock';
 import { mergeRealtimeConversationMessages, messagesForContact, normalizeConversationMessages } from './features/chat/conversationMessageModel';
 import { enqueueDirectMessage, flushDirectMessageOutbox, queuedDirectMessagesForContact } from './features/chat/directMessageOutbox';
-import { presenceLabel, subscribeUserPresence, writeUserPresence } from './features/chat/presenceService';
+import { presenceLabel, subscribeRedisPresence, subscribeUserPresence, writeRedisPresence, writeUserPresence } from './features/chat/presenceService';
 import {
   acknowledgeDirectMessageReceipt,
   applyDirectMessageReceipts,
@@ -2242,19 +2242,24 @@ function App() {
     const publish = (state) => {
       if (stopped) return;
       const effectiveState = settings.privacy.showOnlineStatus ? state : 'hidden';
-      writeUserPresence({
-        firestore: firestoreDb,
-        uid,
-        state: effectiveState,
-        deviceLabel,
-      }).catch(() => {});
-      void fetchJson('/api/presence', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: effectiveState === 'away' ? 'idle' : effectiveState === 'hidden' ? 'offline' : effectiveState,
-        }),
-      }).catch(() => {});
+      const activeCallPartnerUid = chatCallScreenRef.current ? (selectedChatContact?.firebaseUid || '') : '';
+      const redisStatus = activeCallPartnerUid && effectiveState === 'online' ? 'in_call' : effectiveState;
+      // Primary: Redis TTL presence (zero Firestore heartbeat write cost)
+      writeRedisPresence({
+        status: redisStatus,
+        inCallWith: activeCallPartnerUid,
+        request: fetchJson,
+      }).catch(() => {
+        // Fallback: Firestore only when Redis/backend is unreachable
+        if (!stopped && firestoreDb) {
+          writeUserPresence({
+            firestore: firestoreDb,
+            uid,
+            state: effectiveState,
+            deviceLabel,
+          }).catch(() => {});
+        }
+      });
     };
     publish(document.visibilityState === 'hidden' ? 'away' : 'online');
     const interval = window.setInterval(() => publish(document.visibilityState === 'hidden' ? 'away' : 'online'), 45_000);
@@ -2288,16 +2293,34 @@ function App() {
         .slice(0, 40),
     ));
     if (!uids.length) return undefined;
-    const unsubscribers = uids.map((uid) => subscribeUserPresence({
-      firestore: firestoreDb,
+    const fallbackUnsubs = new Map();
+    const unsubscribers = uids.map((uid) => subscribeRedisPresence({
       uid,
+      request: fetchJson,
+      intervalMs: 15_000,
       onPresence: (presence) => {
         setChatPresenceByUid((items) => ({ ...items, [uid]: presence }));
       },
       onError: () => {
-        setChatPresenceByUid((items) => ({ ...items, [uid]: null }));
+        if (fallbackUnsubs.has(uid)) return;
+        fallbackUnsubs.set(uid, subscribeUserPresence({
+          firestore: firestoreDb,
+          uid,
+          onPresence: (presence) => {
+            setChatPresenceByUid((items) => ({ ...items, [uid]: presence }));
+          },
+          onError: () => {
+            setChatPresenceByUid((items) => ({ ...items, [uid]: null }));
+          },
+        }));
       },
     }));
+    unsubscribers.push(() => {
+      fallbackUnsubs.forEach((unsub) => {
+        try { unsub?.(); } catch {}
+      });
+      fallbackUnsubs.clear();
+    });
     return () => {
       unsubscribers.forEach((unsubscribe) => {
         try {

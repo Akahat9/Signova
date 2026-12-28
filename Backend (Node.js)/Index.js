@@ -10,6 +10,7 @@ const { mongoHealth } = require('./services/mongoClient');
 const { postgresHealth } = require('./services/postgresClient');
 const { handleGetPresence, handleSetPresence } = require('./services/presence');
 const { redisHealth } = require('./services/redisClient');
+const { getOrSetCacheJson } = require('./services/redisCache');
 const { handlePresignMediaUpload, s3Health } = require('./services/s3Storage');
 const { handleGetProfile, handleListContacts, handleUpsertContact, handleUpsertProfile } = require('./services/userData');
 const { handleClaimMlsKeyPackage } = require('./services/mlsKeyPackages');
@@ -74,7 +75,8 @@ async function handler(req, res) {
 
   if (req.method === 'GET' && path === '/api/signs') {
     try {
-      const result = await signs();
+      const result = await getOrSetCacheJson('cache:signs:v1', 300, signs);
+      res.setHeader('X-Signova-Cache', result.cache);
       sendJson(res, result.statusCode, result.data);
     } catch (error) {
       sendJson(res, 503, { error: error.message, signs: [] });
@@ -85,7 +87,8 @@ async function handler(req, res) {
   if (req.method === 'GET' && path === '/api/metrics') {
     try {
       await verifyFirebaseRequest(req);
-      const result = await metrics();
+      const result = await getOrSetCacheJson('cache:ai:metrics:v1', 30, metrics);
+      res.setHeader('X-Signova-Cache', result.cache);
       sendJson(res, result.statusCode, result.data);
     } catch (error) {
       sendJson(res, statusForError(error), { error: error.message, metrics: {} });
@@ -96,7 +99,8 @@ async function handler(req, res) {
   if (req.method === 'GET' && path === '/api/wholebody/metrics') {
     try {
       await verifyFirebaseRequest(req);
-      const result = await wholebodyMetrics();
+      const result = await getOrSetCacheJson('cache:ai:wholebody_metrics:v1', 30, wholebodyMetrics);
+      res.setHeader('X-Signova-Cache', result.cache);
       sendJson(res, result.statusCode, result.data);
     } catch (error) {
       sendJson(res, statusForError(error), { error: error.message, metrics: {} });
@@ -107,7 +111,8 @@ async function handler(req, res) {
   if (req.method === 'GET' && path === '/api/prediction-telemetry') {
     try {
       await verifyFirebaseRequest(req);
-      const result = await predictionTelemetry();
+      const result = await getOrSetCacheJson('cache:ai:prediction_telemetry:v1', 10, predictionTelemetry);
+      res.setHeader('X-Signova-Cache', result.cache);
       sendJson(res, result.statusCode, result.data);
     } catch (error) {
       sendJson(res, statusForError(error), { error: error.message, signs: [] });

@@ -6,7 +6,7 @@ const { enforceRateLimitDistributed, statusForError } = require('./requestSecuri
 const PRESENCE_TTL_SECONDS = Number(process.env.SIGNOVA_PRESENCE_TTL_SECONDS || 60);
 const MAX_LOCAL_PRESENCE = Number(process.env.SIGNOVA_PRESENCE_MAX_ENTRIES || 10_000);
 const localPresence = new Map();
-const ALLOWED_STATES = new Set(['online', 'typing', 'in_call', 'idle', 'offline']);
+const ALLOWED_STATES = new Set(['online', 'away', 'typing', 'in_call', 'idle', 'offline', 'hidden']);
 
 function setBoundedLocalPresence(uid, entry) {
   const now = Date.now();
