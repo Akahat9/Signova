@@ -176,3 +176,96 @@ export function subscribeRedisPresence({
     window.clearInterval(timer);
   };
 }
+
+export function buildPresenceWsUrl(baseUrl) {
+  const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!clean) return '';
+  if (clean.startsWith('https://')) return `${clean.replace(/^https:\/\//, 'wss://')}/ws/presence`;
+  if (clean.startsWith('http://')) return `${clean.replace(/^http:\/\//, 'ws://')}/ws/presence`;
+  return '';
+}
+
+export function connectPresenceSocket({
+  baseUrl,
+  getToken,
+  uids = [],
+  onPresence,
+  onStatusChange = () => {},
+  now = Date.now,
+} = {}) {
+  if (typeof window === 'undefined' || typeof window.WebSocket !== 'function' || typeof onPresence !== 'function') {
+    return { sendPresence: () => false, close: () => {} };
+  }
+  const wsUrl = buildPresenceWsUrl(baseUrl);
+  if (!wsUrl) return { sendPresence: () => false, close: () => {} };
+
+  let ws = null;
+  let closed = false;
+  let ready = false;
+  let reconnectTimer = null;
+
+  const connect = async () => {
+    if (closed) return;
+    try {
+      const token = typeof getToken === 'function' ? await getToken() : '';
+      if (!token || closed) return;
+      ws = new window.WebSocket(wsUrl);
+      ws.onopen = () => {
+        if (closed) return;
+        ws.send(JSON.stringify({ type: 'auth', token }));
+      };
+      ws.onmessage = (event) => {
+        if (closed) return;
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg?.type === 'ready') {
+            ready = true;
+            onStatusChange('connected');
+            if (Array.isArray(uids) && uids.length) {
+              ws.send(JSON.stringify({ type: 'subscribe', uids: uids.slice(0, 60) }));
+            }
+          } else if (msg?.type === 'presence' && msg.presence) {
+            onPresence(normalizeRedisPresencePayload(msg, { fallbackUid: msg.presence.uid, now: now() }));
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+      const handleClose = () => {
+        ready = false;
+        onStatusChange('disconnected');
+        if (!closed) {
+          reconnectTimer = window.setTimeout(connect, 4000);
+        }
+      };
+      ws.onclose = handleClose;
+      ws.onerror = () => {
+        try { ws.close(); } catch {}
+      };
+    } catch {
+      if (!closed) {
+        reconnectTimer = window.setTimeout(connect, 5000);
+      }
+    }
+  };
+
+  void connect();
+
+  return {
+    sendPresence: (payload) => {
+      if (!ready || !ws || ws.readyState !== 1) return false;
+      try {
+        ws.send(JSON.stringify({ type: 'presence', ...payload }));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    close: () => {
+      closed = true;
+      ready = false;
+      window.clearTimeout(reconnectTimer);
+      try { ws?.close(); } catch {}
+    },
+  };
+}

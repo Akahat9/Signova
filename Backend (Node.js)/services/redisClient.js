@@ -21,7 +21,20 @@ function parseRespValue(buffer, offset = 0) {
   const line = buffer.slice(offset + 1, lineEnd).toString('utf8');
 
   if (prefix === '+' || prefix === '-') {
-    return { type: prefix, value: line, nextOffset: lineEnd + 2 };
+    if (prefix === '*') {
+    const count = Number(line);
+    if (count === -1) return { type: '*', value: null, nextOffset: lineEnd + 2 };
+    const items = [];
+    let cursor = lineEnd + 2;
+    for (let i = 0; i < count; i += 1) {
+      const item = parseRespValue(buffer, cursor);
+      if (!item) return null;
+      items.push(item.value);
+      cursor = item.nextOffset;
+    }
+    return { type: '*', value: items, nextOffset: cursor };
+  }
+  return { type: prefix, value: line, nextOffset: lineEnd + 2 };
   }
   if (prefix === ':') {
     return { type: prefix, value: Number(line), nextOffset: lineEnd + 2 };
@@ -33,6 +46,19 @@ function parseRespValue(buffer, offset = 0) {
     const end = start + len;
     if (buffer.length < end + 2) return null;
     return { type: '$', value: buffer.slice(start, end).toString('utf8'), nextOffset: end + 2 };
+  }
+  if (prefix === '*') {
+    const count = Number(line);
+    if (count === -1) return { type: '*', value: null, nextOffset: lineEnd + 2 };
+    const items = [];
+    let cursor = lineEnd + 2;
+    for (let i = 0; i < count; i += 1) {
+      const item = parseRespValue(buffer, cursor);
+      if (!item) return null;
+      items.push(item.value);
+      cursor = item.nextOffset;
+    }
+    return { type: '*', value: items, nextOffset: cursor };
   }
   return { type: prefix, value: line, nextOffset: lineEnd + 2 };
 }
@@ -128,10 +154,88 @@ async function redisIncrWindow(key, windowSeconds) {
   return Array.isArray(res) ? Number(res[0]) : null;
 }
 
+async function redisPublish(channel, message) {
+  const res = await runRedisCommands([['PUBLISH', String(channel), String(message)]]);
+  return Array.isArray(res) ? Number(res[0]) : 0;
+}
+
+function createRedisSubscriber(channel, onMessage) {
+  if (!REDIS_URL || typeof onMessage !== 'function') {
+    return { close: () => {} };
+  }
+  let parsed;
+  try {
+    parsed = new URL(REDIS_URL);
+  } catch {
+    return { close: () => {} };
+  }
+  const useTls = parsed.protocol === 'rediss:';
+  const port = Number(parsed.port || (useTls ? 6380 : 6379));
+  const host = parsed.hostname || '127.0.0.1';
+  const password = decodeURIComponent(parsed.password || '');
+  const username = decodeURIComponent(parsed.username || '');
+
+  let closed = false;
+  let socket = null;
+  let reconnectTimer = null;
+
+  function connect() {
+    if (closed) return;
+    let buffer = Buffer.alloc(0);
+    const connectOpts = { host, port };
+    socket = useTls ? tls.connect(connectOpts) : net.connect(connectOpts);
+
+    socket.on('connect', () => {
+      const cmds = [];
+      if (password) cmds.push(username ? ['AUTH', username, password] : ['AUTH', password]);
+      cmds.push(['SUBSCRIBE', String(channel)]);
+      socket.write(cmds.map(encodeCommand).join(''));
+    });
+
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length > 0) {
+        const parsedVal = parseRespValue(buffer, 0);
+        if (!parsedVal) break;
+        buffer = buffer.slice(parsedVal.nextOffset);
+        if (
+          parsedVal.type === '*'
+          && Array.isArray(parsedVal.value)
+          && parsedVal.value[0] === 'message'
+          && parsedVal.value.length >= 3
+        ) {
+          onMessage(String(parsedVal.value[1]), String(parsedVal.value[2]));
+        }
+      }
+    });
+
+    const scheduleReconnect = () => {
+      if (closed) return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, 2500);
+    };
+    socket.on('close', scheduleReconnect);
+    socket.on('error', () => {
+      try { socket.destroy(); } catch {}
+    });
+  }
+
+  connect();
+  return {
+    close: () => {
+      closed = true;
+      clearTimeout(reconnectTimer);
+      try { socket?.destroy(); } catch {}
+    },
+  };
+}
+
 module.exports = {
+  createRedisSubscriber,
   isRedisConfigured: () => Boolean(REDIS_URL),
   redisGet,
   redisHealth,
   redisIncrWindow,
+  redisPublish,
   redisSetEx,
 };

@@ -1,6 +1,7 @@
 const { readJson, sendJson } = require('./aiClient');
 const { verifyFirebaseRequest } = require('./firebaseAdmin');
 const { isRedisConfigured, redisGet, redisSetEx } = require('./redisClient');
+const { publishPresenceEvent } = require('./realtimeWs');
 const { enforceRateLimitDistributed, statusForError } = require('./requestSecurity');
 
 const PRESENCE_TTL_SECONDS = Number(process.env.SIGNOVA_PRESENCE_TTL_SECONDS || 60);
@@ -50,6 +51,7 @@ async function handleSetPresence(req, res) {
       await redisSetEx(`presence:${token.uid}`, PRESENCE_TTL_SECONDS, serialized);
     }
     setBoundedLocalPresence(token.uid, { ...record, expiresAt: Date.now() + PRESENCE_TTL_SECONDS * 1000 });
+    void publishPresenceEvent(record).catch(() => undefined);
     sendJson(res, 200, { ok: true, presence: record, store: isRedisConfigured() ? 'redis' : 'memory' });
   } catch (error) {
     if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));

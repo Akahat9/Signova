@@ -85,7 +85,7 @@ import { createLocalSessionProtectionKey, protectLocalSessionText, revealLocalSe
 import { migrateLegacyChatLockFlags } from './features/chat/localChatLock';
 import { mergeRealtimeConversationMessages, messagesForContact, normalizeConversationMessages } from './features/chat/conversationMessageModel';
 import { enqueueDirectMessage, flushDirectMessageOutbox, queuedDirectMessagesForContact } from './features/chat/directMessageOutbox';
-import { presenceLabel, subscribeRedisPresence, subscribeUserPresence, writeRedisPresence, writeUserPresence } from './features/chat/presenceService';
+import { connectPresenceSocket, presenceLabel, subscribeRedisPresence, subscribeUserPresence, writeRedisPresence, writeUserPresence } from './features/chat/presenceService';
 import {
   acknowledgeDirectMessageReceipt,
   applyDirectMessageReceipts,
@@ -2341,6 +2341,16 @@ function App() {
     ));
     if (!uids.length) return undefined;
     const fallbackUnsubs = new Map();
+    const wsClient = connectPresenceSocket({
+      baseUrl: API_URL,
+      getToken: () => (authenticatedFirebaseUser?.getIdToken ? authenticatedFirebaseUser.getIdToken() : Promise.resolve('')),
+      uids,
+      onPresence: (presence) => {
+        if (presence?.uid) {
+          setChatPresenceByUid((items) => ({ ...items, [presence.uid]: presence }));
+        }
+      },
+    });
     const unsubscribers = uids.map((uid) => subscribeRedisPresence({
       uid,
       request: fetchJson,
@@ -2363,6 +2373,7 @@ function App() {
       },
     }));
     unsubscribers.push(() => {
+      wsClient.close();
       fallbackUnsubs.forEach((unsub) => {
         try { unsub?.(); } catch {}
       });

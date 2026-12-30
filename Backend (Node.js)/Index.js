@@ -11,6 +11,7 @@ const { postgresHealth } = require('./services/postgresClient');
 const { handleGetPresence, handleSetPresence } = require('./services/presence');
 const { redisHealth } = require('./services/redisClient');
 const { getOrSetCacheJson } = require('./services/redisCache');
+const { attachRealtimeWebSocket } = require('./services/realtimeWs');
 const { handlePresignMediaUpload, s3Health } = require('./services/s3Storage');
 const { handleGetProfile, handleListContacts, handleUpsertContact, handleUpsertProfile } = require('./services/userData');
 const { handleClaimMlsKeyPackage } = require('./services/mlsKeyPackages');
@@ -295,12 +296,14 @@ async function handler(req, res) {
 
 if (require.main === module) {
   const server = http.createServer(handler);
+  const realtimeWs = attachRealtimeWebSocket(server);
   server.listen(PORT, () => {
-    console.log(`Signova backend running at http://127.0.0.1:${PORT}`);
+    console.log(`Signova backend running at http://127.0.0.1:${PORT} (WS /ws/presence enabled)`);
   });
 
   async function shutdown(signal) {
     console.log(`Received ${signal}; shutting down Signova backend.`);
+    realtimeWs.close();
     server.close((error) => {
       if (error) {
         console.error('Backend shutdown failed');
