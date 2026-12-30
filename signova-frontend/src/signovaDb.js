@@ -232,6 +232,17 @@ export async function flushUserWorkspaceOutbox() {
   return { ...result, mode: session.mode, reason: session.reason || '' };
 }
 
+export function readUserCollectionCache(collectionName, uidOverride = '') {
+  validateWorkspaceCollectionName(collectionName);
+  const uid = uidOverride || activeSession?.uid || firebaseAuth?.currentUser?.uid || '';
+  if (!uid) return [];
+  try {
+    return readWorkspaceCache(getBrowserStorage(), uid, collectionName, { migrateLegacy: false }) || [];
+  } catch {
+    return [];
+  }
+}
+
 export async function loadUserCollection(collectionName) {
   validateWorkspaceCollectionName(collectionName);
   const session = await startDatabaseSession();

@@ -36,7 +36,7 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes, uploadBytesResumable } from 'firebase/storage';
 import { firebaseAuth, firebaseStorage, firestoreDb, isFirebaseReady } from './firebase';
-import { deleteUserDoc, flushUserWorkspaceOutbox, loadUserCollection, resetDatabaseSession, saveUserDoc, startDatabaseSession } from './signovaDb';
+import { deleteUserDoc, flushUserWorkspaceOutbox, loadUserCollection, readUserCollectionCache, resetDatabaseSession, saveUserDoc, startDatabaseSession } from './signovaDb';
 import AppNavigationRail from './components/AppNavigationRail';
 import ProgressScrollRail from './components/ProgressScrollRail';
 import { Attach3DIcon, RailIcon } from './components/SignovaIcons';
@@ -1861,6 +1861,23 @@ function App() {
           detail: session.mode === 'firestore' ? 'Firestore database connected' : `Local database active${session.reason ? ` - ${session.reason}` : ''}`,
         });
 
+        // Instant cache-first hydration so contacts appear immediately (<5ms)
+        const cachedContactsRaw = readUserCollectionCache('contacts', session?.uid || '');
+        if (cachedContactsRaw.length > 0) {
+          const cachedNormalized = cachedContactsRaw.map(normalizeContactRecord);
+          const { uniqueContacts: cachedUnique } = deduplicateContacts(cachedNormalized);
+          if (cachedUnique.length > 0 && !cancelled) {
+            setContacts((current) => {
+              const merged = deduplicateContacts(cachedUnique).uniqueContacts;
+              return [
+                ...merged,
+                ...DEFAULT_SESSION_CONTACTS.filter((initial) => !merged.some((contact) => areContactsDuplicate(contact, initial))),
+              ];
+            });
+            setSelectedChatId((current) => current || cachedUnique[0]?.id || DEFAULT_SESSION_CONTACTS[0]?.id || null);
+          }
+        }
+
         const [savedContacts, savedChatState, savedCalls, savedPreferences] = await Promise.all([
           loadUserCollection('contacts'),
           loadUserCollection('chatState'),
@@ -2047,13 +2064,42 @@ function App() {
     });
   }, [activeRealtimeChat.chatId, activeRealtimeChat.contactId, authenticatedFirebaseUser?.uid, selectedChatContact?.firebaseUid, selectedChatContact?.id]);
 
+  // Cache remote identity lookups in-memory (5 min TTL) to prevent Firestore storms on chat switch
+  const identityLookupCacheRef = useRef(new Map());
+
   // Auto-resolve missing firebaseUid & sync live remote phone privacy via publicUserIdentities
   useEffect(() => {
     const contact = selectedChatContact;
     if (!firestoreDb || !authenticatedFirebaseUser?.uid || !contact?.id || contact.id === 'signova-ai') return undefined;
+    const IDENTITY_CACHE_TTL_MS = 5 * 60 * 1000;
     let cancelled = false;
+
+    const applyResolvedIdentity = (updates) => {
+      const needsUpdate = (updates.firebaseUid && contact.firebaseUid !== updates.firebaseUid)
+        || (typeof updates.remoteShowNumber === 'boolean' && contact.remoteShowNumber !== updates.remoteShowNumber)
+        || (updates.remoteShowNumber === false && contact.showNumber);
+      if (!needsUpdate) return;
+      const mergedContact = {
+        ...contact,
+        ...updates,
+        showNumber: updates.remoteShowNumber === false ? false : contact.showNumber,
+      };
+      setContacts((prev) => prev.map((c) => (c.id === contact.id ? mergedContact : c)));
+      // Persist healed old contact so future reloads never re-fetch or revert privacy
+      saveUserDoc('contacts', mergedContact).catch(() => {});
+    };
+
     async function resolveContactUid() {
       const rawUsername = String(contact.username || '').trim().toLowerCase();
+      const cacheKey = rawUsername || String(contact.number || '').replace(/\D/g, '');
+      if (cacheKey) {
+        const cached = identityLookupCacheRef.current.get(cacheKey);
+        if (cached && Date.now() - cached.at < IDENTITY_CACHE_TTL_MS) {
+          if (cached.data && !cancelled) applyResolvedIdentity(cached.data);
+          return;
+        }
+      }
+
       const candidates = rawUsername
         ? [rawUsername.startsWith('@') ? rawUsername : `@${rawUsername}`, rawUsername.replace(/^@+/, '')]
         : [];
@@ -2065,15 +2111,9 @@ function App() {
             if (!cancelled) {
               const identity = snap.data() || {};
               const remoteShowNumber = typeof identity.showNumber === 'boolean' ? identity.showNumber : false;
-              const nextUid = String(identity.uid);
-              if (contact.firebaseUid !== nextUid || contact.remoteShowNumber !== remoteShowNumber || (!remoteShowNumber && contact.showNumber)) {
-                setContacts((prev) => prev.map((c) => (c.id === contact.id ? {
-                  ...c,
-                  firebaseUid: nextUid,
-                  remoteShowNumber,
-                  showNumber: remoteShowNumber ? c.showNumber : false,
-                } : c)));
-              }
+              const resolved = { firebaseUid: String(identity.uid), remoteShowNumber };
+              if (cacheKey) identityLookupCacheRef.current.set(cacheKey, { at: Date.now(), data: resolved });
+              applyResolvedIdentity(resolved);
             }
             return;
           }
@@ -2081,7 +2121,10 @@ function App() {
           // ignore lookup errors
         }
       }
-      if (contact.firebaseUid) return;
+      if (contact.firebaseUid) {
+        if (cacheKey) identityLookupCacheRef.current.set(cacheKey, { at: Date.now(), data: null });
+        return;
+      }
       const phoneDigits = String(contact.number || '').replace(/\D/g, '');
       if (phoneDigits.length >= 7) {
         const phoneKeys = [phoneDigits, phoneDigits.slice(-10)];
@@ -2090,7 +2133,9 @@ function App() {
             const snap = await getDoc(doc(firestoreDb, 'publicPhoneIdentities', pKey));
             if (snap.exists() && snap.data()?.uid && snap.data().uid !== authenticatedFirebaseUser.uid) {
               if (!cancelled) {
-                setContacts((prev) => prev.map((c) => (c.id === contact.id ? { ...c, firebaseUid: String(snap.data().uid) } : c)));
+                const resolved = { firebaseUid: String(snap.data().uid) };
+                if (cacheKey) identityLookupCacheRef.current.set(cacheKey, { at: Date.now(), data: resolved });
+                applyResolvedIdentity(resolved);
               }
               return;
             }
@@ -2099,10 +2144,12 @@ function App() {
           }
         }
       }
+      if (cacheKey) identityLookupCacheRef.current.set(cacheKey, { at: Date.now(), data: null });
     }
     resolveContactUid();
     return () => { cancelled = true; };
-  }, [authenticatedFirebaseUser?.uid, selectedChatContact, setContacts]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticatedFirebaseUser?.uid, selectedChatContact?.id, selectedChatContact?.username, selectedChatContact?.number, selectedChatContact?.firebaseUid, setContacts]);
 
   useEffect(() => {
     const contactId = selectedChatContact?.id || '';
