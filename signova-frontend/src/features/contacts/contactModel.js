@@ -123,7 +123,7 @@ export function normalizeContactRecord(contact) {
     number: phone.fullNumber || contact.number || '',
     username: normalizeUsername(contact.username || ''),
     showUsername: contact.showUsername !== false,
-    showNumber: contact.showNumber !== false && Boolean(phone.fullNumber || contact.number),
+    showNumber: contact.showNumber === true && contact.remoteShowNumber !== false && Boolean(phone.fullNumber || contact.number),
   };
 }
 
