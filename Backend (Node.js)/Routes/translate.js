@@ -46,7 +46,7 @@ async function handleTranslate(req, res, path) {
     const token = await verifyAiRequest(req);
     await enforceRateLimitDistributed(req, token.uid, {
       scope: 'ai-inference',
-      maximum: Number(process.env.SIGNOVA_AI_REQUESTS_PER_MINUTE || 90),
+      maximum: Number(process.env.SIGNOVA_AI_REQUESTS_PER_MINUTE || 180),
     });
     const payload = await readJson(req);
     payload.session_id = scopedSessionId(token.uid, payload.session_id || payload.sessionId);

@@ -212,11 +212,11 @@ function clampChatSidebarWidth(value) {
 
 
 // MediaPipe can sample at display speed, but remote inference must remain bounded.
-// This cadence (~80 req/min) stays below the authenticated API's 90 req/min per-user budget.
-const PREDICTION_INTERVAL_MS = 750;
-const ACCEPT_COOLDOWN_MS = 280;
+// 700ms (~85 req/min) stays safely below the live 90 req/min budget (and works even better once EC2 updates to 180/min).
+const PREDICTION_INTERVAL_MS = 700;
+const ACCEPT_COOLDOWN_MS = 180;
 const MIN_ACCEPT_CONFIDENCE = 0.55;
-const MIN_SIGN_STABLE_FRAMES = 3;
+const MIN_SIGN_STABLE_FRAMES = 2;
 const MIN_CONFIDENCE_MARGIN = 0.12;
 const PREDICTION_REQUEST_TIMEOUT_MS = 45_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
@@ -3754,7 +3754,7 @@ function App() {
           }
         }
         hands.setOptions({
-          modelComplexity: 1,
+          modelComplexity: settings.ai.performanceMode === 'lowLatency' ? 0 : 1,
           smoothLandmarks: true,
           enableSegmentation: false,
           refineFaceLandmarks: false,
@@ -3773,7 +3773,7 @@ function App() {
         hands.setOptions({
           selfieMode: false,
           maxNumHands: 2,
-          modelComplexity: 1,
+          modelComplexity: settings.ai.performanceMode === 'lowLatency' ? 0 : 1,
           minDetectionConfidence: performanceProfile.detection,
           minTrackingConfidence: performanceProfile.tracking,
         });
