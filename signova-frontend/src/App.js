@@ -212,8 +212,8 @@ function clampChatSidebarWidth(value) {
 
 
 // MediaPipe can sample at display speed, but remote inference must remain bounded.
-// 700ms (~85 req/min) stays safely below the live 90 req/min budget (and works even better once EC2 updates to 180/min).
-const PREDICTION_INTERVAL_MS = 700;
+// 450ms (~133 req/min) stays safely below the live backend's 180 req/min per-user budget.
+const PREDICTION_INTERVAL_MS = 450;
 const ACCEPT_COOLDOWN_MS = 180;
 const MIN_ACCEPT_CONFIDENCE = 0.55;
 const MIN_SIGN_STABLE_FRAMES = 2;
