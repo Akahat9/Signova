@@ -12,6 +12,7 @@ const { handleGetPresence, handleSetPresence } = require('./services/presence');
 const { redisHealth } = require('./services/redisClient');
 const { getOrSetCacheJson } = require('./services/redisCache');
 const { attachRealtimeWebSocket } = require('./services/realtimeWs');
+const { handleAssistantChat } = require('./services/assistantAgent');
 const { handlePresignMediaUpload, s3Health } = require('./services/s3Storage');
 const { handleGetProfile, handleListContacts, handleUpsertContact, handleUpsertProfile } = require('./services/userData');
 const { handleClaimMlsKeyPackage } = require('./services/mlsKeyPackages');
@@ -253,6 +254,11 @@ async function handler(req, res) {
 
   if (req.method === 'POST' && path === '/api/sentence') {
     await handleSentence(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && path === '/api/assistant') {
+    await handleAssistantChat(req, res);
     return;
   }
 

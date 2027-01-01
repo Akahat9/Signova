@@ -3038,10 +3038,28 @@ function App() {
     window.setTimeout(() => setComposerSending(false), 720);
     if (replyContactId === 'signova-ai') {
       setTypingContactId(replyContactId);
-      window.setTimeout(() => {
-        addEncryptedMessage(buildAssistantReply(outgoingText), 'incoming', { contactId: replyContactId });
-        setTypingContactId((currentId) => (currentId === replyContactId ? '' : currentId));
-      }, 420);
+      fetchJson('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: outgoingText,
+          preferredSignLanguage: settings?.account?.preferredSignLanguage || 'ISL',
+          skillLevel: settings?.account?.signSkillLevel || 'Beginner',
+        }),
+      })
+        .then((response) => {
+          const replyText = String(response?.reply || '').trim() || buildAssistantReply(outgoingText);
+          addEncryptedMessage(replyText, 'incoming', { contactId: replyContactId });
+          if (response?.quota?.used && response?.quota?.limit) {
+            setStatus(`Signova AI · ${response.toolUsed || 'assistant'} (${response.quota.used}/${response.quota.limit} today)`);
+          }
+        })
+        .catch(() => {
+          addEncryptedMessage(buildAssistantReply(outgoingText), 'incoming', { contactId: replyContactId });
+        })
+        .finally(() => {
+          setTypingContactId((currentId) => (currentId === replyContactId ? '' : currentId));
+        });
     } else {
       setStatus(selectedChatContact?.firebaseUid
         ? 'Message saved locally · realtime chat transport is not connected yet'

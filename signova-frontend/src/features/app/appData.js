@@ -61,12 +61,14 @@ export const NAV_ITEMS = [
 export const INITIAL_CONTACTS = [
   {
     id: 'signova-ai',
-    name: 'Signova Interpreter',
-    number: '+91 00000 00000',
+    name: 'Signova AI',
+    number: '',
     username: '@signova.ai',
     avatarChoice: 'signova',
     showUsername: true,
     showNumber: false,
+    isBot: true,
+    verified: true,
   },
 ];
 

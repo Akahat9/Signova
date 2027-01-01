@@ -608,6 +608,27 @@ export default function ChatView(props) {
           })}
         </section>
 
+        {selectedChatContact?.id === 'signova-ai' && !chatDraft.trim() && (
+          <div className="aiQuickPromptBar" role="group" aria-label="Signova AI quick prompts">
+            {[
+              'Convert "Where are you going?" to ISL Gloss',
+              'Give me a quick quiz',
+              'Teach me Hello',
+              'Tips for better accuracy',
+              'What is Signova Pro?',
+            ].map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="aiQuickPromptChip"
+                onClick={() => setChatDraft(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
         <form className={composerSending ? 'chatComposer composerSending' : 'chatComposer'} onSubmit={sendChatMessage}>
           {scheduleComposerOpen && (
             <section className="scheduleSendPanel" aria-label="Schedule message">
